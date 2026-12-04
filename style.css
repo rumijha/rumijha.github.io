@@ -141,3 +141,13 @@ footer a { color: #fff; }
   .avatar { width: 190px; height: 190px; }
   .topbar nav a { margin: 0 12px 0 0; }
 }
+.section p,
+.project-page p {
+  text-align: justify;
+  hyphens: auto;
+}
+
+.tagline,
+.focus {
+  text-align: left;
+}
