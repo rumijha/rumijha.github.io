@@ -235,7 +235,7 @@ footer a { color: #fff; }
 .project-figure img {
   display: block;
   width: 100%;
-  max-width: 1000px;
+  max-width: 900px;
   height: auto;
   margin: 0 auto;
   border: 1px solid #dde1e8;
@@ -251,4 +251,15 @@ footer a { color: #fff; }
   font-size: 0.9rem;
   line-height: 1.5;
   text-align: center;
+}
+
+.architecture-section {
+  max-width: none;
+}
+
+.architecture-section > h2,
+.architecture-section > .project-figure {
+  max-width: 1000px;
+  margin-left: auto;
+  margin-right: auto;
 }
