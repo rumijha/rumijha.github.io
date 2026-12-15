@@ -45,6 +45,22 @@
   </section>
 
   <section class="section">
+    <h2>Pipeline Architecture</h2>
+    <figure class="project-figure">
+      <img src="../images/wprdc-pipeline-architecture.png" alt="Architecture diagram of the Allegheny County property sales data pipeline">
+      <figcaption>The pipeline moves public property sale records through ingestion, SQL transformation, validation, publishing, and analysis.</figcaption>
+    </figure>
+  </section>
+
+  <section class="section alt">
+    <h2>Record Eligibility and Ranking Rules</h2>
+    <figure class="project-figure">
+      <img src="../images/wprdc-eligibility-rules.png" alt="Flowchart showing WPRDC property sale eligibility and municipality growth ranking rules">
+      <figcaption>Recorded sales are eligible only after passing sale-validity, multi-parcel deed, and completed-year checks. Growth rankings require at least 30 qualifying sales in both comparison years.</figcaption>
+    </figure>
+  </section>
+
+  <section class="section">
     <h2>Objective</h2>
     <p>The primary objective was to answer: “How has the median market sale price changed by municipality and year, and which municipalities experienced the largest increases?” The project also aimed to establish a repeatable workflow with clear selection rules, automated checks, and documented assumptions so that results could be refreshed and reviewed consistently.</p>
   </section>

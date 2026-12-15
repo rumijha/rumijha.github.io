@@ -226,3 +226,29 @@ footer a { color: #fff; }
 .focus {
   text-align: left;
 }
+
+.project-figure {
+  margin: 24px 0 0;
+  text-align: center;
+}
+
+.project-figure img {
+  display: block;
+  width: 100%;
+  max-width: 1000px;
+  height: auto;
+  margin: 0 auto;
+  border: 1px solid #dde1e8;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 4px 16px rgba(20, 33, 61, 0.08);
+}
+
+.project-figure figcaption {
+  max-width: 900px;
+  margin: 12px auto 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  text-align: center;
+}
