@@ -10,14 +10,25 @@
 <body>
 
 <header class="topbar">
-  <nav>
-    <a href="#top">Home</a>
+  <nav aria-label="Primary navigation">
+    <a href="#top" aria-current="page">Home</a>
     <a href="#about">About</a>
     <a href="#projects">Projects</a>
     <a href="#skills">Skills</a>
     <a href="#certifications">Certifications</a>
     <a href="#contact">Contact</a>
+    <button class="search-toggle" type="button" aria-label="Search this portfolio" aria-expanded="false" aria-controls="site-search">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="10.8" cy="10.8" r="6.8"></circle>
+        <path d="m16 16 5 5"></path>
+      </svg>
+    </button>
   </nav>
+  <form id="site-search" class="site-search" role="search" aria-label="Search this portfolio" hidden>
+    <label class="sr-only" for="site-search-input">Search this portfolio</label>
+    <input id="site-search-input" type="search" placeholder="Search portfolio..." autocomplete="off" aria-controls="search-results">
+    <ul id="search-results" class="search-results" aria-live="polite" hidden></ul>
+  </form>
 </header>
 
 <main id="top">
@@ -103,5 +114,6 @@
   <p>&copy; 2026 Rumi Jha</p>
 </footer>
 
+<script src="search.js" defer></script>
 </body>
 </html>
