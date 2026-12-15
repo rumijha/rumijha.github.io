@@ -4,7 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>WPRDC Data Analysis | Rumi Jha</title>
+  <meta name="description" content="A tested, reproducible Python + DuckDB pipeline that turns 506,991 Allegheny County property sale records into validated municipality-level price trends.">
   <link rel="stylesheet" href="../style.css">
+  <style>
+    .project-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    .stat-row { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+    .stat-row li { background: #fff; border: 1px solid #e8e9ed; border-radius: 10px; padding: 16px 18px; }
+    .stat-row strong { display: block; font-size: 1.7rem; color: var(--navy); line-height: 1.2; }
+    .stat-row span { color: var(--muted); font-size: 0.92rem; }
+    .findings li { margin-bottom: 12px; }
+  </style>
 </head>
 <body>
 
@@ -22,62 +31,93 @@
     <span class="badge">Data Engineering and Analytics Project</span>
     <h1>WPRDC Data Analysis – Allegheny County Property Sales Analytics</h1>
     <p class="focus">Data Engineering | SQL | Data Quality | Exploratory Analysis | Data Visualization | Reproducible Workflows</p>
+    <p>A tested, reproducible pipeline that turns 506,991 raw public property records into validated, municipality-level price trends for Allegheny County, Pennsylvania.</p>
+    <div class="project-links">
+      <a class="btn" href="https://github.com/rumijha/wprdc-data-analysis" target="_blank" rel="noopener">View code on GitHub</a>
+      <a class="btn btn-outline" href="https://github.com/rumijha/wprdc-data-analysis/blob/main/notebooks/02_market_price_analysis.ipynb" target="_blank" rel="noopener">Results notebook</a>
+      <a class="btn btn-outline" href="https://github.com/rumijha/wprdc-data-analysis/blob/main/notebooks/01_exploratory_data_analysis.ipynb" target="_blank" rel="noopener">EDA notebook</a>
+    </div>
   </section>
 
   <section class="section">
     <h2>Introduction</h2>
-    <p>This project explores how median recorded property sale prices changed across Allegheny County municipalities. Using public data from the Western Pennsylvania Regional Data Center, I developed a reproducible pipeline to transform raw transaction records into validated annual summaries. The project emphasizes reliable data processing, transparent analytical rules, and responsible interpretation of results.</p>
+    <p>Public property records look simple: a parcel, a date, a price. In practice, most rows are not market sales. They include $1 family transfers, sheriff sales, and multi-parcel deeds that repeat one price on every parcel. Naive analysis of this data produces confident but wrong answers.</p>
+    <p>This project builds a reproducible pipeline over the Western Pennsylvania Regional Data Center (WPRDC) property sale transactions dataset. It separates genuine market sales from everything else using evidence-based rules, validates every stage, and answers a concrete question about how prices changed across the county's 130 municipalities.</p>
   </section>
 
   <section class="section alt">
     <h2>Description</h2>
-    <p>The pipeline downloads property sale records, validates the source data, and uses SQL transformations to produce municipality-level results for completed years from 2020 through 2025.</p>
-    <p>The analytical output includes:</p>
+    <p>The pipeline downloads the full source dataset, validates it, loads it into DuckDB, and uses SQL to clean, model, and check the data before publishing a single analytical table: <code>output.municipality_year_sales</code>, with one row per municipality and completed sale year (2020–2025).</p>
+    <p>For each municipality and year, the output includes:</p>
     <ul>
-      <li>Annual qualifying sale counts</li>
-      <li>Median recorded sale prices</li>
-      <li>Year-over-year dollar and percentage changes</li>
-      <li>Low-sample-size indicators</li>
-      <li>Municipality growth rankings</li>
-      <li>Notebook-based charts and analysis</li>
+      <li>Qualifying sale count and exact median recorded sale price</li>
+      <li>Year-over-year dollar and percentage change from the preceding year</li>
+      <li>A low-sample flag for groups with fewer than 30 sales</li>
+      <li>A growth rank, assigned only when both years have at least 30 sales</li>
     </ul>
-    <p>The results describe selected property sales rather than individual property appreciation. Prices are not inflation-adjusted, and commercial properties are included because the source lacks a property-use field for a residential-only filter.</p>
+    <p>The whole pipeline runs locally with one command (<code>make run</code>) and needs no cloud account, database server, or Docker. Results describe selected sales, not the appreciation of individual homes. Prices are nominal, and commercial properties are included because the source has no property-use field.</p>
   </section>
 
   <section class="section architecture-section">
     <h2>Pipeline Architecture</h2>
     <figure class="project-figure">
-      <img src="../images/wprdc-pipeline-architecture.png" alt="Architecture diagram of the Allegheny County property sales data pipeline">
-      <figcaption>The pipeline moves public property sale records through ingestion, SQL transformation, validation, publishing, and analysis.</figcaption>
+      <img src="../images/wprdc-pipeline-architecture.png" alt="Architecture diagram: WPRDC public source to a DuckDB raw table, cleaned and modeled with SQL, gated by validation checks that commit or roll back, published as municipality_year_sales, then analyzed in notebooks">
+      <figcaption>Records move through ingestion, SQL transformation, and a validation gate. Cleaned and output tables are published together in one transaction, or not at all.</figcaption>
     </figure>
   </section>
 
   <section class="section alt architecture-section">
     <h2>Record Eligibility and Ranking Rules</h2>
     <figure class="project-figure">
-      <img src="../images/wprdc-eligibility-rules.png" alt="Flowchart showing WPRDC property sale eligibility and municipality growth ranking rules">
-      <figcaption>Recorded sales are eligible only after passing sale-validity, multi-parcel deed, and completed-year checks. Growth rankings require at least 30 qualifying sales in both comparison years.</figcaption>
+      <img src="../images/wprdc-eligibility-rules.png" alt="Flowchart of sale eligibility: valid sale code and price of at least $1,000, not a known multi-parcel deed, and in a completed year from 2020; municipalities are ranked only with at least 30 qualifying sales in both years">
+      <figcaption>A sale qualifies only if it has a valid sale code and a price of at least $1,000, is not part of a known multi-parcel deed, and falls in a completed year from 2020 on. Growth rankings require at least 30 qualifying sales in both comparison years.</figcaption>
     </figure>
   </section>
 
   <section class="section">
     <h2>Objective</h2>
-    <p>The primary objective was to answer: “How has the median market sale price changed by municipality and year, and which municipalities experienced the largest increases?” The project also aimed to establish a repeatable workflow with clear selection rules, automated checks, and documented assumptions so that results could be refreshed and reviewed consistently.</p>
+    <p>The primary objective was to answer: “How has the median market sale price changed by municipality and year, and which municipalities experienced the largest increases?”</p>
+    <p>A second objective was to make that answer trustworthy and repeatable: clear selection rules grounded in exploratory analysis, automated checks that stop bad data from being published, and documented assumptions so the results can be refreshed and reviewed at any time.</p>
   </section>
 
   <section class="section alt">
-    <h2>Process</h2>
-    <ul>
-      <li><strong>Problem Identification:</strong> I identified the need to distinguish meaningful market-sale comparisons from records that could distort the analysis, including nominal-price transfers and repeated prices associated with multi-parcel deeds.</li>
-      <li><strong>Research and Data Exploration:</strong> I examined transaction patterns, sale codes, deed references, and date fields. These findings informed the cleaning rules and the decision to begin the analysis in 2020.</li>
-      <li><strong>Pipeline Development:</strong> I used Python to automate downloads and pipeline execution, with DuckDB and SQL handling cleaning, standardization, aggregation, and validation.</li>
-      <li><strong>Analytical Modeling:</strong> I calculated annual medians and changes from the immediately preceding year. Growth rankings require at least 30 qualifying sales in both comparison years.</li>
-      <li><strong>Testing and Refinement:</strong> I implemented runtime quality checks and 12 offline automated tests covering validation, transformations, repeat runs, updates, and failure handling.</li>
-      <li><strong>Results Presentation:</strong> I created exploratory and results notebooks to document findings and visualize validated trends, rankings, and sample coverage.</li>
+    <h2>Key Findings</h2>
+    <ul class="stat-row">
+      <li><strong>506,991</strong><span>raw parcel-sale records</span></li>
+      <li><strong>19.8%</strong><span>coded as valid sales by the county assessor</span></li>
+      <li><strong>57,029</strong><span>qualifying sales, 2020–2025</span></li>
+      <li><strong>61 of 61</strong><span>well-sampled municipalities saw higher medians in 2025 than in 2020</span></li>
+    </ul>
+    <h3>What the data shows</h3>
+    <ul class="findings">
+      <li><strong>Prices rose everywhere with enough data.</strong> Of the 61 municipalities with at least 30 qualifying sales in both 2020 and 2025, every one had a higher median in 2025. None fell.</li>
+      <li><strong>Lower-priced areas appear to be catching up.</strong> In an exploratory comparison of 2015–2017 with 2023–2025, lower-priced Mon Valley boroughs such as Clairton, McKeesport, and Glassport rose roughly 90–130%, while higher-priced suburbs such as Sewickley and Aspinwall rose roughly 35–50%. This comparison crosses a sale-coding change, so I treat it as a lead for further study, not a conclusion.</li>
+      <li><strong>The city–suburb gap has narrowed.</strong> The nominal gap between Pittsburgh and the rest of the county shrank from about $50k (2012) to about $10k (2025), though the early Pittsburgh figure rests on few sales.</li>
+    </ul>
+    <h3>What the data almost got wrong</h3>
+    <ul class="findings">
+      <li><strong>$1 is the most common price</strong> in the dataset, and 26.7% of rows are blank or below $1,000. A median over all rows would blend gifts and transfers with market sales.</li>
+      <li><strong>Summing rows overstates deed value 3.9×</strong> ($24.7B vs. $6.4B), because multi-parcel deeds repeat the full deed price on every parcel. The assessor's own multi-parcel code was also unreliable, so deeds are grouped by deed book and page instead.</li>
+      <li><strong>Sale coding changed around 2020.</strong> The share of rows coded as valid sales jumps after 2019, and a quit-claim code used on thousands of market-priced sales a year almost disappears. Starting the analysis in 2020 avoids comparing across that break.</li>
+      <li><strong>175 municipality codes are really 130 municipalities.</strong> Pittsburgh alone is split into 32 ward codes, so wards are rolled up to the county's official count, and a check fails the run if the result is not 130.</li>
+      <li><strong>Type checks are not enough.</strong> One recording date reads 0212-08-01. It parses as a valid date, so a dedicated check nulls and flags it, and fails the run if more appear.</li>
     </ul>
   </section>
 
   <section class="section">
+    <h2>Process</h2>
+    <ul>
+      <li><strong>Problem Identification:</strong> Defined a question the data could honestly answer and identified the records that would distort it: nominal transfers, distressed sales, and repeated prices on multi-parcel deeds.</li>
+      <li><strong>Research and Data Exploration:</strong> Profiled the raw data's grain, keys, completeness, formats, dates, prices, sale codes, deeds, and municipality codes. Every cleaning rule in the pipeline traces back to a documented finding in the EDA notebook.</li>
+      <li><strong>Pipeline Development:</strong> Used Python for downloads (with timeouts, retries, and source-change detection) and pipeline control, and DuckDB SQL for cleaning, standardization, aggregation, and validation. Ingestion skips unchanged sources and replaces the raw file only after its checks pass.</li>
+      <li><strong>Data Quality:</strong> Wrote SQL checks run from Python covering row conservation, required fields, strict date and price parsing, natural-key uniqueness, deed grouping, eligibility rules, output keys, and sale conservation. Any failure rolls back the transaction and leaves the previously published tables untouched.</li>
+      <li><strong>Analytical Modeling:</strong> Calculated exact annual medians and changes from the immediately preceding year, flagged small samples, and ranked growth only where both years had at least 30 sales.</li>
+      <li><strong>Testing:</strong> Built 12 offline pytest tests using a small synthetic sample of real data issues. They cover valid and deliberately bad inputs, repeat runs, source updates, and transactional rollback.</li>
+      <li><strong>Results Presentation:</strong> Presented trends, growth rankings, and sample coverage in a read-only results notebook that queries the validated output directly.</li>
+    </ul>
+  </section>
+
+  <section class="section alt">
     <h2>Tools and Technologies Used</h2>
     <ul class="chips">
       <li>Python 3.12</li>
@@ -92,33 +132,36 @@
       <li>pip</li>
       <li>Git and GitHub</li>
     </ul>
-    <p><strong>AI Assistance:</strong> GitHub Copilot supported design discussions, code and SQL development, testing, notebooks, and documentation.</p>
+    <p><strong>AI Assistance:</strong> GitHub Copilot supported design discussions, code and SQL development, testing, notebooks, and documentation. I reviewed and verified all results.</p>
   </section>
 
-  <section class="section alt">
+  <section class="section">
     <h2>Value Proposition</h2>
-    <p>The pipeline makes complex public transaction records easier to analyze by applying consistent rules and producing refreshable, validated summaries. It reduces repeated manual preparation while making analytical decisions and limitations visible. Its lightweight local setup requires no cloud account, database server, or Docker environment.</p>
+    <p>Anyone analyzing this public dataset faces the same traps: nominal prices, repeated deed prices, unreliable codes, and split municipalities. This pipeline handles them once, consistently, and visibly. One command produces a validated, refreshable table, so analysis starts from trustworthy numbers instead of repeated manual cleanup.</p>
   </section>
 
-  <section class="section">
+  <section class="section alt">
     <h2>Unique Value</h2>
-    <p>A distinguishing feature is the project’s emphasis on reproducibility and evidence-based data selection. Known multi-parcel deeds are excluded, unknown deed references are flagged, and small samples remain visible without receiving growth rankings. Cleaned and output tables are published together only after modeling checks pass, preserving previously validated modeled results if that stage fails.</p>
-  </section>
-
-  <section class="section alt">
-    <h2>Relevance to My Professional Development</h2>
-    <p>This project connects my professional interests in data engineering and analytics with practical experience building an end-to-end workflow. It demonstrates my skills in ingestion, SQL modeling, testing, visualization, and technical documentation. It also reflects my ability to explain engineering tradeoffs and choose tools appropriate to a project’s scale rather than introducing unnecessary infrastructure.</p>
+    <p>The project treats data selection as an engineering decision that needs evidence, tests, and documentation. Each exclusion rule is backed by a specific finding, uncertain records are flagged rather than silently dropped, and small samples stay visible without being ranked. Publishing is all-or-nothing: if any check fails, the previous validated results remain in place.</p>
+    <p>Tool choices were deliberate. DuckDB and plain SQL fit the data's size better than a warehouse, Airflow, or dbt would. The repository documents what would change at 100× scale or with daily refreshes, and why those tools were left out today.</p>
   </section>
 
   <section class="section">
-    <h2>Project Outcome</h2>
-    <p>The November 2, 2026 run passed all implemented quality checks and processed 506,991 raw records into 766 municipality-year summaries based on 57,029 qualifying sales. The completed project includes a repeatable local pipeline, validated DuckDB tables, automated tests, analysis notebooks, and documentation of operating procedures and design decisions. These counts are specific to the source snapshot used for that run.</p>
+    <h2>Relevance to My Professional Development</h2>
+    <p>This project mirrors the work I want to do as a data engineer: taking messy public-sector data, which I also work with professionally in human services analytics, and turning it into something people can rely on. It strengthened my skills in SQL-based data quality, transactional pipeline design, and test-driven validation. It also reinforced a habit I value: explaining tradeoffs and matching tools to the problem's scale.</p>
   </section>
 
   <section class="section alt">
+    <h2>Project Outcome</h2>
+    <p>The November 2, 2026 run passed all quality checks and turned 506,991 raw records into 766 municipality-year summaries from 57,029 qualifying sales. The project delivers a one-command local pipeline, validated DuckDB tables, 12 automated tests, exploratory and results notebooks, and design documentation. Counts reflect the source snapshot last modified October 30, 2026.</p>
+    <p><strong>Next steps:</strong> continuous integration with GitHub Actions, a scheduled monthly refresh, and a map of price change by municipality.</p>
+  </section>
+
+  <section class="section">
     <h2>References</h2>
     <ul>
-      <li>Western Pennsylvania Regional Data Center – Allegheny County Property Sale Transactions</li>
+      <li><a href="https://www.wprdc.org/" target="_blank" rel="noopener">Western Pennsylvania Regional Data Center</a> – Allegheny County Property Sale Transactions</li>
+      <li><a href="https://github.com/rumijha/wprdc-data-analysis" target="_blank" rel="noopener">Project repository on GitHub</a></li>
     </ul>
   </section>
 
