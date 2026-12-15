@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sparkify – Music Streaming Data Engineering and Analytics | Rumi Jha</title>
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../index.html">Rumi Jha</a>
+  <nav>
+    <a href="../index.html#projects">&larr; All projects</a>
+    <a href="../index.html#contact">Contact</a>
+  </nav>
+</header>
+
+<main class="project-page">
+
+  <section class="project-hero">
+    <span class="badge">Multi-Part Data Engineering Project</span>
+    <h1>Sparkify – Music Streaming Data Engineering and Analytics</h1>
+    <p class="focus">Data Engineering | Data Modeling | ETL Development | Cloud Data Warehousing | Data Lakes | Workflow Orchestration | Data Quality</p>
+  </section>
+
+  <section class="section">
+    <h2>Introduction</h2>
+    <p>Sparkify is a music-streaming analytics project focused on transforming raw song metadata and user activity records into structured, queryable datasets. The project addresses a common analytics challenge: useful information exists in application files, but it must be organized and processed before analysts can effectively explore listening activity.</p>
+    <p>Across several related implementations, I developed relational and non-relational data models, a cloud data warehouse, a Spark-based data lake pipeline, and an automated Airflow workflow. These implementations demonstrate different approaches to preparing music-streaming data for analysis.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Description</h2>
+    <p>The project uses song metadata and listening-event records to support analysis of what users listen to and how their activity changes over time. The song metadata includes a subset of the Million Song Dataset, while the JSON activity logs simulate music-streaming application events. The Cassandra implementation uses event data supplied in CSV files.</p>
+    <p>The project includes five related components:</p>
+    <ul>
+      <li><strong>PostgreSQL Data Modeling:</strong> A star schema and Python/SQL ETL pipeline that transform local JSON files into tables for song-play analysis.</li>
+      <li><strong>Apache Cassandra Data Modeling:</strong> Query-focused, denormalized tables populated from consolidated CSV event data.</li>
+      <li><strong>Amazon Redshift Data Warehousing:</strong> An ETL pipeline that extracts JSON data from S3, loads staging tables, and transforms the staged records into analytical tables in Redshift.</li>
+      <li><strong>Apache Spark Data Lake:</strong> A pipeline that reads raw data from S3, processes it with Spark, and writes dimensional datasets back to S3.</li>
+      <li><strong>Apache Airflow Orchestration:</strong> A workflow using custom operators to stage S3 data in Redshift, load fact and dimension tables, and perform data quality checks.</li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>Objective</h2>
+    <p>The primary objective was to make raw music-streaming data easier to query and analyze. The project aimed to organize song, artist, user, and listening-event information into analytical structures while exploring different approaches to storage, transformation, and workflow automation.</p>
+    <p>A further objective was to develop practical experience choosing data models around analytical needs and building repeatable pipelines with validation steps.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Process</h2>
+    <ol>
+      <li><strong>Problem Identification:</strong> I examined the challenge of analyzing song metadata and user activity stored in separate files. The starting data did not provide a convenient structure for answering questions about listening behavior.</li>
+      <li><strong>Data Exploration:</strong> I reviewed the song metadata and activity records to identify relevant attributes, including song identifiers, artist details, user information, timestamps, and session activity. These fields informed the analytical models.</li>
+      <li><strong>Relational Data Modeling:</strong> I designed a PostgreSQL star schema with a central songplays fact table and four dimension tables: users, songs, artists, and time. I developed Python and SQL scripts to extract records from local JSON files, transform them, and load the tables.</li>
+      <li><strong>Non-Relational Data Modeling:</strong> I created Cassandra tables around predefined song-play queries. The workflow consolidated multiple CSV event files into a streamlined dataset, loaded the query-specific tables, and executed the required queries.</li>
+      <li><strong>Cloud Data Warehousing:</strong> I implemented a Redshift pipeline that loaded song and event data from S3 into staging tables. SQL transformations then populated the song-play fact table and supporting dimensions within Redshift.</li>
+      <li><strong>Spark Data Lake Development:</strong> I built a separate Spark ETL pipeline to read the S3 source data, transform it into dimensional datasets, and write the results to an S3 destination.</li>
+      <li><strong>Workflow Automation and Validation:</strong> I organized the warehouse workflow into an Airflow directed acyclic graph, or DAG, with defined task dependencies. Custom operators handled staging, fact-table loading, dimension-table loading, and data quality checks. The workflow was designed to support monitoring and backfills.</li>
+    </ol>
+  </section>
+
+  <section class="section">
+    <h2>Tools and Technologies Used</h2>
+    <ul class="chips">
+      <li>Python</li>
+      <li>SQL</li>
+      <li>PostgreSQL</li>
+      <li>Apache Cassandra</li>
+      <li>Apache Spark</li>
+      <li>Apache Airflow</li>
+      <li>Amazon S3</li>
+      <li>Amazon Redshift</li>
+      <li>Jupyter Notebook</li>
+      <li>JSON and CSV data processing</li>
+      <li>Dimensional modeling</li>
+      <li>Custom Airflow operators</li>
+    </ul>
+  </section>
+
+  <section class="section alt">
+    <h2>Value Proposition</h2>
+    <p>Sparkify turns file-based music-streaming records into datasets designed for analytical use. The relational and warehouse implementations organize listening events alongside user, song, artist, and time information. The Cassandra implementation supports specific query requirements, while the Spark implementation produces dimensional datasets in S3.</p>
+    <p>The Airflow component adds an operational layer by defining task dependencies, supporting workflow monitoring and backfills, and checking loaded data for discrepancies. This extends the project beyond data transformation to include repeatability and validation.</p>
+  </section>
+
+  <section class="section">
+    <h2>Unique Value</h2>
+    <p>A distinguishing feature of this project is the use of several data engineering approaches within the same business scenario. Rather than treating each technology as interchangeable, the implementations show different design priorities: a star schema for relational analysis, query-specific tables for Cassandra, staging and dimensional transformations in Redshift, and Spark processing with S3-based output.</p>
+    <p>This breadth makes the project a demonstration of both data modeling and pipeline development. It also shows how orchestration and data quality checks complement the underlying transformation logic.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Relevance to My Professional Development</h2>
+    <p>Sparkify strengthened my practical experience in data engineering by connecting data modeling, ETL development, cloud storage, and workflow automation within one analytical domain.</p>
+    <p>Working across these implementations helped me develop a more deliberate approach to organizing data around its intended use. The project also reinforced the importance of separating raw data, staging processes, analytical models, and validation tasks. Together, these experiences support my continued development in building maintainable, analytics-ready data pipelines.</p>
+  </section>
+
+  <section class="section">
+    <h2>Project Outcome</h2>
+    <p>I developed a collection of Sparkify data engineering implementations covering PostgreSQL modeling, Cassandra modeling, Redshift warehousing, Spark-based transformation, and Airflow orchestration. The resulting structures and pipelines prepare song and listening-event data for analysis and demonstrate multiple approaches to solving the same underlying data-access problem.</p>
+    <p>The project documentation supports these implementation outcomes but does not provide measured performance improvements, production-scale results, or business-impact metrics. Accordingly, this portfolio description emphasizes the technical work completed rather than unverified efficiency or revenue claims.</p>
+  </section>
+
+</main>
+
+<footer>
+  <p>&copy; 2026 Rumi Jha &nbsp;|&nbsp; <a href="../index.html">Back to portfolio</a></p>
+</footer>
+
+</body>
+</html>
