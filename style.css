@@ -34,6 +34,7 @@ a { color: var(--teal); }
 .topbar a { color: #fff; text-decoration: none; margin-left: 20px; font-size: 0.95rem; }
 .topbar a:hover { color: var(--accent); }
 .topbar .brand { margin-left: 0; font-weight: 700; font-size: 1.15rem; }
+.topbar nav { margin-left: auto; }
 
 .hero {
   display: flex;
@@ -44,10 +45,12 @@ a { color: var(--teal); }
   padding: 70px 6vw;
   background: linear-gradient(135deg, #fff1e6 0%, #e6f7f4 100%);
 }
-.hero-text { flex: 1 1 380px; }
+.hero-text { flex: 1 1 380px; max-width: 760px; }
 .eyebrow { color: var(--teal); font-weight: 700; letter-spacing: 1px; font-size: 0.85rem; margin: 0 0 8px; }
 .hero h1 { font-size: 3rem; margin: 0 0 8px; color: var(--navy); }
-.tagline { font-size: 1.25rem; color: var(--muted); margin-bottom: 28px; }
+.tagline { font-size: 1.25rem; color: var(--muted); margin-bottom: 16px; }
+.hero-intro { margin-bottom: 20px; }
+.hero-intro p { margin: 0 0 10px; }
 .avatar {
   width: 260px;
   height: 260px;
