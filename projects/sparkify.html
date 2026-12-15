@@ -3,8 +3,23 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sparkify – Music Streaming Data Engineering and Analytics | Rumi Jha</title>
+  <title>Sparkify Data Engineering Series | Rumi Jha</title>
+  <meta name="description" content="Five data engineering implementations on one music-streaming dataset: PostgreSQL, Cassandra, Amazon Redshift, Apache Spark, and Apache Airflow.">
+  <meta property="og:title" content="Sparkify Data Engineering Series | Rumi Jha">
+  <meta property="og:description" content="One music-streaming dataset, five approaches: PostgreSQL, Cassandra, Redshift, Spark, and Airflow.">
+  <meta property="og:image" content="https://rumijha.github.io/images/sparkify-architecture.png">
   <link rel="stylesheet" href="../style.css">
+  <style>
+    .project-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    .stat-row { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+    .stat-row li { background: #fff; border: 1px solid #e8e9ed; border-radius: 10px; padding: 16px 18px; }
+    .stat-row strong { display: block; font-size: 1.7rem; color: var(--navy); line-height: 1.2; }
+    .stat-row span { color: var(--muted); font-size: 0.92rem; }
+    .repo-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+    .repo-table th, .repo-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e8e9ed; vertical-align: top; }
+    .repo-table th { color: var(--navy); }
+    .findings li { margin-bottom: 12px; }
+  </style>
 </head>
 <body>
 
@@ -21,87 +36,146 @@
   <section class="project-hero">
     <span class="badge">Multi-Part Data Engineering Project</span>
     <h1>Sparkify – Music Streaming Data Engineering and Analytics</h1>
-    <p class="focus">Data Engineering | Data Modeling | ETL Development | Cloud Data Warehousing | Data Lakes | Workflow Orchestration | Data Quality</p>
+    <p class="focus">Data Modeling | ETL Development | Cloud Data Warehousing | Data Lakes | Workflow Orchestration | Data Quality</p>
+    <p>One music-streaming dataset, five implementations: relational and NoSQL data models, an Amazon Redshift warehouse, an Apache Airflow pipeline that automates it, and an Apache Spark data lake. Built as the project series of the Udacity Data Engineering Nanodegree.</p>
+    <div class="project-links">
+      <a class="btn" href="https://github.com/rumijha/data-pipeline-with-apache-airflow" target="_blank" rel="noopener">Airflow pipeline code</a>
+      <a class="btn btn-outline" href="https://github.com/rumijha/data-warehousing-with-aws-redshift" target="_blank" rel="noopener">Redshift warehouse code</a>
+      <a class="btn btn-outline" href="#repositories">All five repositories</a>
+    </div>
   </section>
 
   <section class="section">
     <h2>Introduction</h2>
-    <p>Sparkify is a music-streaming analytics project focused on transforming raw song metadata and user activity records into structured, queryable datasets. The project addresses a common analytics challenge: useful information exists in application files, but it must be organized and processed before analysts can effectively explore listening activity.</p>
-    <p>Across several related implementations, I developed relational and non-relational data models, a cloud data warehouse, a Spark-based data lake pipeline, and an automated Airflow workflow. These implementations demonstrate different approaches to preparing music-streaming data for analysis.</p>
+    <p>Sparkify is a fictional music-streaming startup. Its data arrives as two sets of JSON files: song metadata (a subset of the Million Song Dataset) and app activity logs that record every page a user visits, including each song they play. Neither is ready for analysis. The analytics team wants to know what songs users are listening to, and that requires joining the two sources into a model built for queries.</p>
+    <p>This project solves that same problem five times, each with a different tool and design priority. Seeing one dataset through all five makes the tradeoffs concrete: when to model for flexible analysis versus known queries, when a warehouse fits better than a data lake, and what orchestration adds on top of a working ETL script.</p>
   </section>
 
   <section class="section alt">
     <h2>Description</h2>
-    <p>The project uses song metadata and listening-event records to support analysis of what users listen to and how their activity changes over time. The song metadata includes a subset of the Million Song Dataset, while the JSON activity logs simulate music-streaming application events. The Cassandra implementation uses event data supplied in CSV files.</p>
-    <p>The project includes five related components:</p>
+    <p>The series moves from local data modeling to cloud processing and automation:</p>
     <ul>
-      <li><strong>PostgreSQL Data Modeling:</strong> A star schema and Python/SQL ETL pipeline that transform local JSON files into tables for song-play analysis.</li>
-      <li><strong>Apache Cassandra Data Modeling:</strong> Query-focused, denormalized tables populated from consolidated CSV event data.</li>
-      <li><strong>Amazon Redshift Data Warehousing:</strong> An ETL pipeline that extracts JSON data from S3, loads staging tables, and transforms the staged records into analytical tables in Redshift.</li>
-      <li><strong>Apache Spark Data Lake:</strong> A pipeline that reads raw data from S3, processes it with Spark, and writes dimensional datasets back to S3.</li>
-      <li><strong>Apache Airflow Orchestration:</strong> A workflow using custom operators to stage S3 data in Redshift, load fact and dimension tables, and perform data quality checks.</li>
+      <li><strong>PostgreSQL data modeling:</strong> a star schema with a <code>songplays</code> fact table and <code>users</code>, <code>songs</code>, <code>artists</code>, and <code>time</code> dimensions, loaded by a Python ETL script. Inserts use <code>ON CONFLICT</code> upserts, so a user's free/paid level stays current.</li>
+      <li><strong>Apache Cassandra data modeling:</strong> three denormalized tables, each designed around one query, with composite partition and clustering keys. Thirty daily CSV event files are first consolidated into one file of 6,820 song-play rows.</li>
+      <li><strong>Amazon Redshift data warehouse:</strong> <code>COPY</code> commands load raw JSON from S3 into two staging tables, then SQL transforms them into the star schema inside Redshift, converting epoch-millisecond timestamps along the way.</li>
+      <li><strong>Apache Airflow data pipeline:</strong> the Redshift load rebuilt as a scheduled DAG with four custom operators for staging, fact loads, dimension loads, and data quality checks.</li>
+      <li><strong>Apache Spark data lake:</strong> a PySpark job that reads the raw JSON from S3, filters to song plays, deduplicates songs and artists, joins plays to the song catalog, and writes the star schema back to S3 as Parquet.</li>
     </ul>
+  </section>
+
+  <section class="section architecture-section">
+    <h2>Architecture</h2>
+    <figure class="project-figure">
+      <img src="../images/sparkify-architecture.png" alt="Diagram: song metadata and listening logs feed four approaches: PostgreSQL star schema and Cassandra query tables locally; S3 to Redshift staging and star schema orchestrated by an Airflow DAG with a quality check; and a Spark data lake writing Parquet to S3">
+      <figcaption>The same source data feeds every implementation. The Redshift warehouse and Airflow pipeline form one cloud workflow; the Spark data lake produces the same star schema as files on S3.</figcaption>
+    </figure>
+  </section>
+
+  <section class="section alt architecture-section">
+    <h2>Airflow Pipeline</h2>
+    <figure class="project-figure">
+      <img src="../images/sparkify-airflow-dag.png" alt="Airflow DAG: Begin, Stage_events and Stage_songs, Load_songplays, four dimension loads, quality checks, End">
+      <figcaption>Staging runs in parallel, the fact table loads once both staging tasks succeed, and the four dimension loads run in parallel before the quality check.</figcaption>
+    </figure>
   </section>
 
   <section class="section">
     <h2>Objective</h2>
-    <p>The primary objective was to make raw music-streaming data easier to query and analyze. The project aimed to organize song, artist, user, and listening-event information into analytical structures while exploring different approaches to storage, transformation, and workflow automation.</p>
-    <p>A further objective was to develop practical experience choosing data models around analytical needs and building repeatable pipelines with validation steps.</p>
+    <p>The primary objective was to turn raw song and activity files into structures that answer the analytics team's question: what are users listening to, when, and on which subscription level?</p>
+    <p>A second objective was to practice choosing a data model and platform to fit the job: a normalized star schema where analysts need flexibility, query-specific tables where access patterns are known in advance, a cloud warehouse for SQL analytics at scale, a data lake for cheap, schema-on-read storage, and orchestration for repeatable, monitored runs.</p>
   </section>
 
   <section class="section alt">
     <h2>Process</h2>
-    <ol>
-      <li><strong>Problem Identification:</strong> I examined the challenge of analyzing song metadata and user activity stored in separate files. The starting data did not provide a convenient structure for answering questions about listening behavior.</li>
-      <li><strong>Data Exploration:</strong> I reviewed the song metadata and activity records to identify relevant attributes, including song identifiers, artist details, user information, timestamps, and session activity. These fields informed the analytical models.</li>
-      <li><strong>Relational Data Modeling:</strong> I designed a PostgreSQL star schema with a central songplays fact table and four dimension tables: users, songs, artists, and time. I developed Python and SQL scripts to extract records from local JSON files, transform them, and load the tables.</li>
-      <li><strong>Non-Relational Data Modeling:</strong> I created Cassandra tables around predefined song-play queries. The workflow consolidated multiple CSV event files into a streamlined dataset, loaded the query-specific tables, and executed the required queries.</li>
-      <li><strong>Cloud Data Warehousing:</strong> I implemented a Redshift pipeline that loaded song and event data from S3 into staging tables. SQL transformations then populated the song-play fact table and supporting dimensions within Redshift.</li>
-      <li><strong>Spark Data Lake Development:</strong> I built a separate Spark ETL pipeline to read the S3 source data, transform it into dimensional datasets, and write the results to an S3 destination.</li>
-      <li><strong>Workflow Automation and Validation:</strong> I organized the warehouse workflow into an Airflow directed acyclic graph, or DAG, with defined task dependencies. Custom operators handled staging, fact-table loading, dimension-table loading, and data quality checks. The workflow was designed to support monitoring and backfills.</li>
-    </ol>
+    <ul>
+      <li><strong>Data Exploration:</strong> Profiled both sources to find the fields that matter: song and artist IDs, user details and subscription level, session IDs, timestamps in epoch milliseconds, and the <code>page</code> field, where <code>NextSong</code> marks an actual song play.</li>
+      <li><strong>Relational Modeling (PostgreSQL):</strong> Designed the star schema and built the ETL in a notebook on single files first, then scaled it into <code>etl.py</code> to process every file. Primary keys and upserts keep reruns from duplicating dimension rows.</li>
+      <li><strong>NoSQL Modeling (Cassandra):</strong> Started from the three required queries and designed one table per query. For example, a table keyed by <code>(userId, sessionId)</code> and clustered by <code>itemInSession</code> returns a user's session in play order without any joins.</li>
+      <li><strong>Cloud Warehousing (Redshift):</strong> Used a staging pattern: bulk-load raw JSON with <code>COPY</code>, then transform with SQL inside the warehouse. This keeps loading fast and puts business logic in one place.</li>
+      <li><strong>Orchestration (Airflow):</strong> Split the warehouse load into reusable custom operators and defined task dependencies so staging runs in parallel and dimensions load only after the fact table. The DAG runs hourly with three retries and allows only one active run at a time.</li>
+      <li><strong>Data Lake (Spark):</strong> Rewrote the transformations in PySpark DataFrames, reading from and writing to S3, to compare file-based processing with the warehouse approach.</li>
+    </ul>
   </section>
 
   <section class="section">
+    <h2>Design Decisions</h2>
+    <ul class="findings">
+      <li><strong>Star schema vs. query-first tables.</strong> The PostgreSQL star schema answers questions nobody has asked yet, because analysts can join any dimension to the fact table. Cassandra cannot join, so each table holds exactly the columns one query needs, and the partition key is chosen from that query's filter. The same event data ends up in three Cassandra tables by design.</li>
+      <li><strong>Staging before transforming.</strong> In Redshift, raw data lands unchanged in staging tables, and the star schema is built with SQL in the warehouse. Loading and modeling stay separate, so a modeling change never requires reloading from S3.</li>
+      <li><strong>Append facts, rebuild dimensions.</strong> In Airflow, the fact load is append-only, while each dimension load truncates and reloads its table. Facts accumulate history; dimensions should reflect the current state.</li>
+      <li><strong>Warehouse vs. data lake.</strong> The Spark version produces the same tables as Parquet files on S3. It avoids running a warehouse cluster and lets any engine read the data, at the cost of the database constraints and SQL tooling a warehouse provides.</li>
+    </ul>
+  </section>
+
+  <section class="section alt">
     <h2>Tools and Technologies Used</h2>
     <ul class="chips">
       <li>Python</li>
       <li>SQL</li>
       <li>PostgreSQL</li>
       <li>Apache Cassandra</li>
-      <li>Apache Spark</li>
-      <li>Apache Airflow</li>
-      <li>Amazon S3</li>
       <li>Amazon Redshift</li>
+      <li>Amazon S3</li>
+      <li>Apache Airflow</li>
+      <li>Apache Spark (PySpark)</li>
+      <li>Parquet</li>
       <li>Jupyter Notebook</li>
-      <li>JSON and CSV data processing</li>
       <li>Dimensional modeling</li>
       <li>Custom Airflow operators</li>
     </ul>
   </section>
 
-  <section class="section alt">
+  <section class="section">
     <h2>Value Proposition</h2>
-    <p>Sparkify turns file-based music-streaming records into datasets designed for analytical use. The relational and warehouse implementations organize listening events alongside user, song, artist, and time information. The Cassandra implementation supports specific query requirements, while the Spark implementation produces dimensional datasets in S3.</p>
-    <p>The Airflow component adds an operational layer by defining task dependencies, supporting workflow monitoring and backfills, and checking loaded data for discrepancies. This extends the project beyond data transformation to include repeatability and validation.</p>
-  </section>
-
-  <section class="section">
-    <h2>Unique Value</h2>
-    <p>A distinguishing feature of this project is the use of several data engineering approaches within the same business scenario. Rather than treating each technology as interchangeable, the implementations show different design priorities: a star schema for relational analysis, query-specific tables for Cassandra, staging and dimensional transformations in Redshift, and Spark processing with S3-based output.</p>
-    <p>This breadth makes the project a demonstration of both data modeling and pipeline development. It also shows how orchestration and data quality checks complement the underlying transformation logic.</p>
+    <p>Each implementation turns scattered event files into tables an analyst can query directly: which songs are played most, how listening differs between free and paid users, and how activity changes by hour or weekday. The Airflow version adds what a one-off script cannot: scheduled runs, automatic retries, visible task status, and a quality check before the run is marked successful.</p>
   </section>
 
   <section class="section alt">
-    <h2>Relevance to My Professional Development</h2>
-    <p>Sparkify strengthened my practical experience in data engineering by connecting data modeling, ETL development, cloud storage, and workflow automation within one analytical domain.</p>
-    <p>Working across these implementations helped me develop a more deliberate approach to organizing data around its intended use. The project also reinforced the importance of separating raw data, staging processes, analytical models, and validation tasks. Together, these experiences support my continued development in building maintainable, analytics-ready data pipelines.</p>
+    <h2>Unique Value</h2>
+    <p>Most projects show one tool. This series holds the data and the question constant and changes the platform, so the differences come from design, not from the data. It covers the main layers of a modern data stack: data modeling, cloud warehousing, distributed processing, and orchestration, and shows how they fit together.</p>
   </section>
 
   <section class="section">
+    <h2>Relevance to My Professional Development</h2>
+    <p>This series built the foundation I now use in larger projects: modeling data around how it will be queried, separating raw, staging, and modeled layers, and treating orchestration and data quality as part of the pipeline rather than an afterthought.</p>
+  </section>
+
+  <section class="section alt">
     <h2>Project Outcome</h2>
-    <p>I developed a collection of Sparkify data engineering implementations covering PostgreSQL modeling, Cassandra modeling, Redshift warehousing, Spark-based transformation, and Airflow orchestration. The resulting structures and pipelines prepare song and listening-event data for analysis and demonstrate multiple approaches to solving the same underlying data-access problem.</p>
-    <p>The project documentation supports these implementation outcomes but does not provide measured performance improvements, production-scale results, or business-impact metrics. Accordingly, this portfolio description emphasizes the technical work completed rather than unverified efficiency or revenue claims.</p>
+    <ul class="stat-row">
+      <li><strong>5</strong><span>implementations on one dataset</span></li>
+      <li><strong>8,056</strong><span>app events in the repository sample</span></li>
+      <li><strong>6,820</strong><span>song plays across 96 users</span></li>
+      <li><strong>4</strong><span>custom Airflow operators</span></li>
+    </ul>
+    <p>The series delivers a PostgreSQL star schema with an ETL script, three query-specific Cassandra tables, a Redshift staging-and-transform warehouse, an Airflow DAG that orchestrates it, and a PySpark data lake job. Each implementation has its own repository, documentation, and sample data. The counts above describe the sample files committed to the repositories; the cloud versions read the full dataset from S3.</p>
+    <h3>What I would improve today</h3>
+    <ul class="findings">
+      <li><strong>Stronger data quality checks.</strong> The quality operator checks a single table's row count. I would assert non-zero counts on every table, check for null keys, and compare staging and modeled row counts.</li>
+      <li><strong>Tighter song matching.</strong> The Redshift fact load joins plays to songs on artist name alone. Matching on title, artist, and duration, as the Spark job partly does, would avoid false matches.</li>
+      <li><strong>Warehouse tuning.</strong> Add distribution and sort keys in Redshift so the fact-to-dimension joins avoid data shuffling.</li>
+      <li><strong>Current tooling and tests.</strong> Upgrade to Airflow 2 with templated, date-partitioned S3 keys for backfills, and add tests and CI.</li>
+    </ul>
+  </section>
+
+  <section class="section" id="repositories">
+    <h2>Repositories and References</h2>
+    <table class="repo-table">
+      <thead>
+        <tr><th>Part</th><th>Repository</th><th>Focus</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td><a href="https://github.com/rumijha/data-modeling-with-postgres" target="_blank" rel="noopener">data-modeling-with-postgres</a></td><td>Star schema, Python ETL, upserts</td></tr>
+        <tr><td>2</td><td><a href="https://github.com/rumijha/data-modeling-with-apache-cassandra" target="_blank" rel="noopener">data-modeling-with-apache-cassandra</a></td><td>Query-first NoSQL tables</td></tr>
+        <tr><td>3</td><td><a href="https://github.com/rumijha/data-warehousing-with-aws-redshift" target="_blank" rel="noopener">data-warehousing-with-aws-redshift</a></td><td>S3 → staging → star schema in Redshift</td></tr>
+        <tr><td>4</td><td><a href="https://github.com/rumijha/data-lake-with-apache-spark" target="_blank" rel="noopener">data-lake-with-apache-spark</a></td><td>PySpark ETL to Parquet on S3</td></tr>
+        <tr><td>5</td><td><a href="https://github.com/rumijha/data-pipeline-with-apache-airflow" target="_blank" rel="noopener">data-pipeline-with-apache-airflow</a></td><td>Airflow DAG with custom operators</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><a href="http://millionsongdataset.com/" target="_blank" rel="noopener">Million Song Dataset</a> – source of the song metadata subset</li>
+      <li>Udacity Data Engineering Nanodegree – project series and simulated event data</li>
+    </ul>
   </section>
 
 </main>
