@@ -2,7 +2,7 @@ const searchToggle = document.querySelector(".search-toggle");
 const searchForm = document.querySelector("#site-search");
 const searchInput = document.querySelector("#site-search-input");
 const searchResults = document.querySelector("#search-results");
-const searchableItems = Array.from(document.querySelectorAll("main > section, #projects .card"));
+const searchableItems = Array.from(document.querySelectorAll("main > section:not(#projects), #projects .card"));
 
 function closeSearch() {
   searchForm.hidden = true;
@@ -53,10 +53,11 @@ searchInput.addEventListener("input", function () {
       const summary = document.createElement("span");
       const resultItem = document.createElement("li");
       const content = item.textContent.replace(/\s+/g, " ").trim();
+      const description = item.querySelector(".focus, .tagline");
 
       resultLink.href = link ? link.href : item.id ? "#" + item.id : "#top";
       title.textContent = heading ? heading.textContent : "Home";
-      summary.textContent = content.slice(0, 120);
+      summary.textContent = description ? description.textContent : content.slice(0, 120);
       resultLink.append(title, summary);
       resultItem.append(resultLink);
       searchResults.append(resultItem);
