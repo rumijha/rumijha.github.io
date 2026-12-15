@@ -45,7 +45,7 @@ a { color: var(--teal); }
   padding: 70px 6vw;
   background: linear-gradient(135deg, #fff1e6 0%, #e6f7f4 100%);
 }
-.hero-text { flex: 1 1 380px; max-width: 760px; }
+.hero-text { flex: 1 1 380px; max-width: 900px; }
 .eyebrow { color: var(--teal); font-weight: 700; letter-spacing: 1px; font-size: 0.85rem; margin: 0 0 8px; }
 .hero h1 { font-size: 3rem; margin: 0 0 8px; color: var(--navy); }
 .tagline { font-size: 1.25rem; color: var(--muted); margin-bottom: 16px; }
@@ -145,6 +145,7 @@ footer a { color: #fff; }
   .topbar nav a { margin: 0 12px 0 0; }
 }
 .section p,
+.hero-intro p,
 .project-page p {
   text-align: justify;
   hyphens: none;
