@@ -215,7 +215,8 @@ footer a { color: #fff; }
 }
 .section p,
 .hero-intro p,
-.project-page p {
+.project-page p,
+.project-page li {
   text-align: justify;
   hyphens: none;
   word-break: normal;
