@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PySpark Job Engineering | Rumi Jha</title>
+  <meta name="description" content="PySpark jobs with explicit broadcast and bucket joins verified in the physical plan, a Parquet sort-order experiment, and SQL logic ported to unit-tested Spark jobs.">
+  <meta property="og:title" content="PySpark Job Engineering | Rumi Jha">
+  <meta property="og:description" content="Broadcast and bucket joins verified in Spark's plan, plus SQL ported to unit-tested PySpark jobs.">
+  <meta property="og:image" content="https://rumijha.github.io/images/spark-join-strategies.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .project-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    .stat-row { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+    .stat-row li { background: #fff; border: 1px solid #e8e9ed; border-radius: 10px; padding: 16px 18px; }
+    .stat-row strong { display: block; font-size: 1.7rem; color: var(--navy); line-height: 1.2; }
+    .stat-row span { color: var(--muted); font-size: 0.92rem; }
+    .repo-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+    .repo-table th, .repo-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e8e9ed; vertical-align: top; }
+    .repo-table th { color: var(--navy); }
+    .findings li { margin-bottom: 12px; }
+    .code-sample { background: #14213d; color: #e8ecf4; border-radius: 10px; padding: 18px 20px; overflow-x: auto; font-size: 0.88rem; line-height: 1.55; }
+  </style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../index.html">Rumi Jha</a>
+  <nav>
+    <a href="../index.html#projects">&larr; All projects</a>
+    <a href="../index.html#contact">Contact</a>
+  </nav>
+</header>
+
+<main class="project-page">
+
+  <section class="project-hero">
+    <span class="badge">Data Engineering Bootcamp Project</span>
+    <h1>PySpark Job Engineering – Join Optimization and Tested Spark Jobs</h1>
+    <p class="focus">Apache Spark | PySpark | Join Optimization | Bucketing | Parquet | Unit Testing</p>
+    <p>PySpark jobs that control how Spark joins data, prove the chosen strategy in the physical plan, measure the effect of sort order on Parquet size, and move SQL transformations into unit-tested Spark functions.</p>
+    <div class="project-links">
+      <a class="btn" href="https://github.com/rumijha/data-engineering-bootcamp-Zach-Wilson/tree/main/week-3-spark-fundamentals/homework/Spark%20Fundamentals%20-%20Part%20I" target="_blank" rel="noopener">Join optimization job</a>
+      <a class="btn btn-outline" href="https://github.com/rumijha/data-engineering-bootcamp-Zach-Wilson/tree/main/week-3-spark-fundamentals/src" target="_blank" rel="noopener">Tested jobs and tests</a>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Introduction</h2>
+    <p>Most Spark performance problems come from joins: moving large tables across the network so matching rows end up on the same machine. Spark picks a join strategy automatically, but the choice is not always the best one, and a slow or incorrect join is easy to miss in code review.</p>
+    <p>This project takes manual control of join strategy on a Halo multiplayer dataset of about 930,000 rows across five tables, and checks every decision against what Spark actually runs. A second part moves SQL transformations into PySpark functions that can be tested with small fake inputs, without a database or cluster.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Description</h2>
+    <p>The project has two parts:</p>
+    <ul>
+      <li><strong>Join optimization job:</strong> broadcasts the small <code>medals</code> and <code>maps</code> lookup tables with automatic broadcasting turned off, writes the three large tables (<code>match_details</code>, <code>matches</code>, <code>medals_matches_players</code>) as bucketed tables on <code>match_id</code>, answers four analytical questions, and compares Parquet sizes for different <code>sortWithinPartitions</code> orders.</li>
+      <li><strong>Tested jobs:</strong> ports two PostgreSQL transformations, the cumulative actors table and the SCD Type 2 backfill, to PySpark. One uses SparkSQL and the other the DataFrame API, and both are covered by <code>pytest</code> tests that compare results with <code>chispa</code>.</li>
+    </ul>
+  </section>
+
+  <section class="section architecture-section">
+    <h2>Join Strategies</h2>
+    <figure class="project-figure">
+      <img src="../images/spark-join-strategies.png" alt="Diagram: small lookup tables broadcast to every executor; three large tables bucketed into 16 buckets on match_id so the join has 0 shuffles instead of 2; joining medals on match_id and player cuts joined rows from 6,885,858 to 751,134">
+      <figcaption>Small tables are copied to every executor, large tables are pre-bucketed so matching rows are already together, and the medal join uses the right keys.</figcaption>
+    </figure>
+  </section>
+
+  <section class="section">
+    <h2>Objective</h2>
+    <ul>
+      <li>Avoid shuffling large tables by choosing the right join strategy for each table, and prove the choice in Spark's physical plan.</li>
+      <li>Answer four questions about the match data: the top player by kills per game, the most played playlist, the most played map, and the map with the most Killing Spree medals.</li>
+      <li>Measure how sort order changes the size of Parquet output.</li>
+      <li>Make SQL transformations testable by isolating their logic in functions that take and return DataFrames.</li>
+    </ul>
+  </section>
+
+  <section class="section alt">
+    <h2>Process</h2>
+    <ul>
+      <li><strong>Broadcast joins:</strong> Set <code>spark.sql.autoBroadcastJoinThreshold</code> to <code>-1</code> so Spark broadcasts nothing on its own, then wrapped <code>medals</code> and <code>maps</code> in <code>broadcast()</code>. The job asserts that the executed plan contains a <code>BroadcastHashJoin</code>.</li>
+      <li><strong>Bucket joins:</strong> Wrote the three large tables with <code>bucketBy(16, "match_id").sortBy("match_id").saveAsTable()</code>. Because matching rows are stored in the same bucket number in every table, the join on <code>match_id</code> runs with 0 shuffle stages, compared with 2 for the same join on unbucketed data. The job asserts that no shuffle appears in the plan.</li>
+      <li><strong>Correct join grain:</strong> Joined medals on both <code>match_id</code> and <code>player_gamertag</code>, so each medal stays with the player who earned it.</li>
+      <li><strong>Aggregations:</strong> Counted distinct matches per playlist and map, summed medal counts (not rows) for Killing Sprees, and ranked kills per game only for players with at least 10 games, so a single lucky match cannot top the list.</li>
+      <li><strong>Sort-order experiment:</strong> Wrote the same joined data, with the same 16 partitions, unsorted and with four different <code>sortWithinPartitions</code> orders, and summed the sizes of the Parquet part files for each.</li>
+      <li><strong>Testable jobs:</strong> Put each transformation in a <code>do_*_transformation(spark, ...)</code> function. Tests build small input DataFrames with explicit schemas, including nested arrays of structs, and compare the output with expected rows using <code>chispa.assert_df_equality</code>.</li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>Verifying the Plan in Code</h2>
+    <p>Rather than trusting that a hint worked, the job reads the executed plan and fails if Spark chose a different strategy:</p>
+    <pre class="code-sample"><code>def plan(df):
+    return df._jdf.queryExecution().executedPlan().toString()
+
+assert "BroadcastHashJoin" in plan(matches_with_maps), "maps was not broadcast"
+
+bucketed_join = md_bucketed.join(matches_bucketed, "match_id")
+assert "Exchange hashpartitioning" not in plan(bucketed_join), "bucket join still shuffles"</code></pre>
+    <p>This turns a performance decision into a check that runs every time, so a schema or configuration change that breaks the optimization is caught immediately.</p>
+  </section>
+
+  <section class="section alt architecture-section">
+    <h2>Tested Spark Jobs</h2>
+    <figure class="project-figure">
+      <img src="../images/spark-tested-jobs.png" alt="Diagram: fake input DataFrames go into a transformation function and are compared with expected output using chispa; table of 5 tests across 2 jobs, 2 of which caught bugs in the first version">
+      <figcaption>Five tests across two jobs. The two edge-case tests failed on the first version of the jobs, which is how two bugs were found and fixed.</figcaption>
+    </figure>
+  </section>
+
+  <section class="section">
+    <h2>Results</h2>
+    <table class="repo-table">
+      <thead>
+        <tr><th>Question</th><th>Answer</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Most kills per game (at least 10 games)</td><td>Stop Shooting: 27.2 kills per game over 23 games</td></tr>
+        <tr><td>Most played playlist</td><td>9,350 matches (playlist <code>f72e0ef0…</code>)</td></tr>
+        <tr><td>Most played map</td><td>Breakout Arena: 8,587 matches</td></tr>
+        <tr><td>Most Killing Spree medals</td><td>Breakout Arena: 6,744 medals</td></tr>
+      </tbody>
+    </table>
+    <h3>Parquet size by sort order</h3>
+    <table class="repo-table">
+      <thead>
+        <tr><th>Sort order</th><th>Size</th><th>vs. unsorted</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Unsorted</td><td>2,788,580 bytes</td><td>–</td></tr>
+        <tr><td><code>playlist_id</code></td><td>2,747,372 bytes</td><td>−1.5%</td></tr>
+        <tr><td><code>mapid</code></td><td>2,707,772 bytes</td><td>−2.9%</td></tr>
+        <tr><td><code>playlist_id</code>, <code>mapid</code></td><td>2,697,531 bytes</td><td>−3.3%</td></tr>
+        <tr><td><code>mapid</code>, <code>playlist_id</code></td><td>2,686,684 bytes</td><td>−3.7%</td></tr>
+      </tbody>
+    </table>
+    <p>Sorting by the low-cardinality columns puts equal values next to each other, which Parquet's dictionary and run-length encoding compress better. The saving is modest here because high-cardinality IDs make up most of each row; on wide tables with more repeated values, the same technique saves much more.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Debugging and Validation</h2>
+    <p>Running the jobs on the full dataset and testing edge cases surfaced issues that looked fine in the code, which I fixed:</p>
+    <ul class="findings">
+      <li><strong>A "bucket join" that was not one.</strong> The first version used <code>repartition(16, "match_id")</code>, which shuffles data at query time and stores nothing bucketed. Writing bucketed tables removed both shuffle stages from the join.</li>
+      <li><strong>A 9× row explosion.</strong> Joining medals on <code>match_id</code> alone paired every player's stats with every other player's medals in the same match: 6,885,858 rows instead of 751,134.</li>
+      <li><strong>A file-size check that measured nothing.</strong> <code>os.path.getsize()</code> on a Parquet output folder returns the folder entry's size (4,096 bytes for every variant), not the data. Summing the part files gives the real sizes.</li>
+      <li><strong>Misleading rankings.</strong> The top player by kills per game had played one match. A minimum of 10 games gives a meaningful ranking.</li>
+      <li><strong>Bugs caught by tests.</strong> A rounded rating threshold labeled an 8.4 average "good" instead of "star," and windows partitioned by actor name merged the histories of different actors who share a name. New tests failed on both, and pass after the fixes.</li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>Tools and Technologies Used</h2>
+    <ul class="chips">
+      <li>Apache Spark</li>
+      <li>PySpark</li>
+      <li>SparkSQL</li>
+      <li>DataFrame API</li>
+      <li>Window functions</li>
+      <li>Parquet</li>
+      <li>pytest</li>
+      <li>chispa</li>
+      <li>Docker</li>
+    </ul>
+  </section>
+
+  <section class="section alt">
+    <h2>Value Proposition</h2>
+    <p>Choosing join strategies deliberately, and checking them in the plan, cuts shuffle work on the largest tables and protects that gain from silent regressions. Testable job functions let transformation logic be verified in seconds on a laptop, before it runs on a cluster against production data.</p>
+  </section>
+
+  <section class="section">
+    <h2>Unique Value</h2>
+    <p>The project does not stop at applying optimization techniques; it measures them. Each join strategy is asserted against the executed plan, shuffle stages and row counts are compared before and after, and the sort-order experiment reports real file sizes, including the honest result that the gain here is small. The tests were written to probe edge cases, and they found real bugs.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Relevance to My Professional Development</h2>
+    <p>This project strengthened how I reason about distributed processing: where data moves, why it moves, and how to confirm what the engine actually does. It also built the habit of separating transformation logic from input and output so it can be tested, which carries over to any pipeline tool.</p>
+  </section>
+
+  <section class="section">
+    <h2>Project Outcome</h2>
+    <ul class="stat-row">
+      <li><strong>2 → 0</strong><span>shuffle stages in the large-table join after bucketing</span></li>
+      <li><strong>9.2×</strong><span>fewer joined rows after fixing the medal join keys</span></li>
+      <li><strong>3.7%</strong><span>smaller Parquet output with the best sort order</span></li>
+      <li><strong>5</strong><span>unit tests, 2 of which caught real bugs</span></li>
+    </ul>
+    <p>The project delivers a join-optimization job with plan assertions, four analytical answers, a measured sort-order comparison, and two PySpark jobs with a passing test suite.</p>
+  </section>
+
+  <section class="section alt" id="repositories">
+    <h2>Code and References</h2>
+    <table class="repo-table">
+      <thead>
+        <tr><th>Part</th><th>Folder</th><th>Focus</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td><a href="https://github.com/rumijha/data-engineering-bootcamp-Zach-Wilson/tree/main/week-3-spark-fundamentals/homework/Spark%20Fundamentals%20-%20Part%20I" target="_blank" rel="noopener">Spark Fundamentals – Part I</a></td><td>Broadcast and bucket joins, aggregations, sort-order experiment</td></tr>
+        <tr><td>2</td><td><a href="https://github.com/rumijha/data-engineering-bootcamp-Zach-Wilson/tree/main/week-3-spark-fundamentals/src" target="_blank" rel="noopener">src/jobs and src/tests</a></td><td>PySpark jobs and their pytest suite</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li>Built during the DataExpert.io Data Engineering Bootcamp, taught by Zach Wilson</li>
+    </ul>
+  </section>
+
+</main>
+
+<footer>
+  <p>&copy; 2026 Rumi Jha &nbsp;|&nbsp; <a href="../index.html">Back to portfolio</a></p>
+</footer>
+
+</body>
+</html>
