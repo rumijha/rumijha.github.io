@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Real-Time Web Traffic Sessionization | Rumi Jha</title>
+  <meta name="description" content="A PyFlink streaming job that reads web events from Kafka, groups them into sessions with event-time windows, and writes live engagement metrics to PostgreSQL.">
+  <meta property="og:title" content="Real-Time Web Traffic Sessionization (Kafka + Flink) | Rumi Jha">
+  <meta property="og:description" content="Kafka → Flink → PostgreSQL: event-time session windows, upsert sinks, and tests checked against ground truth.">
+  <meta property="og:image" content="https://rumijha.github.io/images/flink-architecture.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .project-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    .stat-row { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+    .stat-row li { background: #fff; border: 1px solid #e8e9ed; border-radius: 10px; padding: 16px 18px; }
+    .stat-row strong { display: block; font-size: 1.7rem; color: var(--navy); line-height: 1.2; }
+    .stat-row span { color: var(--muted); font-size: 0.92rem; }
+    .repo-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+    .repo-table th, .repo-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e8e9ed; vertical-align: top; }
+    .repo-table th { color: var(--navy); }
+    .findings li { margin-bottom: 12px; }
+    .code-sample { background: #14213d; color: #e8ecf4; border-radius: 10px; padding: 18px 20px; overflow-x: auto; font-size: 0.88rem; line-height: 1.55; }
+  </style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../index.html">Rumi Jha</a>
+  <nav>
+    <a href="../index.html#projects">&larr; All projects</a>
+    <a href="../index.html#contact">Contact</a>
+  </nav>
+</header>
+
+<main class="project-page">
+
+  <section class="project-hero">
+    <span class="badge">Data Engineering Bootcamp Project</span>
+    <h1>Real-Time Web Traffic Sessionization – Kafka, Apache Flink, and PostgreSQL</h1>
+    <p class="focus">Stream Processing | Apache Flink | Apache Kafka | Event-Time Windows | PostgreSQL | Docker</p>
+    <p>A PyFlink streaming job that reads web traffic from Kafka, groups each visitor's activity into sessions in real time, and keeps a live engagement metric per website in PostgreSQL.</p>
+    <div class="project-links">
+      <a class="btn" href="https://github.com/rumijha/data-engineering-bootcamp-Zach-Wilson/tree/main/week-5-apache-flink-training" target="_blank" rel="noopener">View code on GitHub</a>
+      <a class="btn btn-outline" href="https://github.com/rumijha/data-engineering-bootcamp-Zach-Wilson/blob/main/week-5-apache-flink-training/src/job/assignment.py" target="_blank" rel="noopener">Streaming job</a>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Introduction</h2>
+    <p>Websites record every page view as a separate event, but questions about engagement are about visits: how long people stay and how many pages they view before leaving. Turning a continuous stream of page views into visits, or sessions, has to happen as the data arrives, with events that can show up slightly out of order.</p>
+    <p>This project builds that with Apache Flink. It reads page-view events from Kafka, groups them into sessions per visitor and website using event time, and writes both the sessions and a running per-site average to PostgreSQL, answering which of three sites keeps visitors most engaged.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Description</h2>
+    <p>A session is a run of events from the same IP address on the same website with no gap longer than 5 minutes. The streaming job:</p>
+    <ul>
+      <li>Reads JSON page-view events from a Kafka topic and parses each event's own timestamp, so results depend on when events happened, not when they arrived.</li>
+      <li>Uses a 15-second watermark, so events that arrive up to 15 seconds out of order are still counted in the right session.</li>
+      <li>Groups events into 5-minute-gap session windows per IP and host.</li>
+      <li>Writes every closed session, and a continuously updated average number of events per session for each website, to PostgreSQL in a single streaming job.</li>
+    </ul>
+    <p>The project also includes a local environment: Kafka, PostgreSQL, and a producer of simulated traffic in Docker Compose, so the whole pipeline can be run and demonstrated without the bootcamp's hosted Kafka cluster.</p>
+  </section>
+
+  <section class="section architecture-section">
+    <h2>Architecture</h2>
+    <figure class="project-figure">
+      <img src="../images/flink-architecture.png" alt="Diagram: a simulated traffic producer or the hosted bootcamp Kafka feed a web_events topic; one Flink job reads it with event time and a 15-second watermark, groups events into 5-minute-gap sessions per ip and host, and writes sessions and per-host averages to PostgreSQL through upsert sinks">
+      <figcaption>One Flink job, two outputs. Both PostgreSQL tables are written as upserts, so each row is updated in place rather than duplicated.</figcaption>
+    </figure>
+  </section>
+
+  <section class="section">
+    <h2>Objective</h2>
+    <ul>
+      <li>Sessionize a live stream of web events by IP address and host with a 5-minute inactivity gap.</li>
+      <li>Answer: what is the average number of events per session, and how does it compare across <code>zachwilson.techcreator.io</code>, <code>zachwilson.tech</code>, and <code>lulu.techcreator.io</code>?</li>
+      <li>Handle late and out-of-order events correctly, and keep results accurate if the job restarts.</li>
+      <li>Make the pipeline runnable and verifiable by anyone, without access to the original course infrastructure.</li>
+    </ul>
+  </section>
+
+  <section class="section alt">
+    <h2>Process</h2>
+    <ul>
+      <li><strong>Event-time source:</strong> Defined the Kafka source in Flink SQL, converting the <code>event_time</code> string to a timestamp with a watermark of <code>event_timestamp − 15 seconds</code>. Kafka security is configurable: SASL_SSL with credentials for the hosted cluster, or plain connections for local Kafka. All settings come from environment variables.</li>
+      <li><strong>Session windows:</strong> Used <code>Session.with_gap(5 minutes)</code> grouped by IP and host, producing each session's start, end, and event count.</li>
+      <li><strong>Two outputs in one job:</strong> Added both inserts, the sessions and the per-host averages computed from the session stream, to a single Flink statement set so they run together as one streaming job.</li>
+      <li><strong>Upsert sinks:</strong> The per-host average changes every time a session closes, so its PostgreSQL table is keyed on <code>host</code> and Flink updates each row in place. The sessions table is keyed on IP, host, and session start, so if the job restarts from a checkpoint and replays a session, the row is overwritten instead of duplicated.</li>
+      <li><strong>Local environment:</strong> Added Kafka, PostgreSQL, and a traffic producer to Docker Compose, with <code>make</code> commands to start everything, send traffic, submit the job, and query the results.</li>
+      <li><strong>Simulated traffic with ground truth:</strong> The producer generates three hours of visits across the three sites, each with its own engagement pattern, and sends them in time order with up to 10 seconds of jitter. Because it creates the sessions on purpose, it also records the correct answer.</li>
+      <li><strong>Testing:</strong> Wrote pytest tests that run the job's own session and averaging functions on a bounded source with the same schema and watermark as the Kafka table, from small hand-built cases up to the full simulated traffic.</li>
+    </ul>
+  </section>
+
+  <section class="section architecture-section">
+    <h2>Sessions and Validation</h2>
+    <figure class="project-figure">
+      <img src="../images/flink-sessions.png" alt="Diagram: one visitor's events split into three sessions by gaps longer than five minutes; six passing tests; average events per session by host on simulated traffic">
+      <figcaption>Gaps longer than 5 minutes split a visitor's activity into separate sessions. The job's output matched the producer's ground truth for all 707 simulated sessions.</figcaption>
+    </figure>
+  </section>
+
+  <section class="section alt">
+    <h2>Key Technique: Running Both Outputs in One Job</h2>
+    <p>On a stream that never ends, waiting for one query to finish before starting the next means the second one never starts. Both inserts go into one statement set instead:</p>
+    <pre class="code-sample"><code>sessions = sessionize(t_env, source_table)
+
+statements = t_env.create_statement_set()
+statements.add_insert("sessionized_events_by_ip_host", sessions)
+statements.add_insert("avg_events_per_session_by_host",
+                      average_events_per_session(sessions))
+statements.execute().wait()</code></pre>
+    <p>Flink plans both outputs together and runs them as one job that reads Kafka once, and the per-host averages update the moment each session closes.</p>
+  </section>
+
+  <section class="section">
+    <h2>Results</h2>
+    <p>On three hours of simulated traffic (3,656 events in 707 sessions):</p>
+    <table class="repo-table">
+      <thead>
+        <tr><th>Website</th><th>Sessions</th><th>Avg events per session</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>zachwilson.techcreator.io</code></td><td>245</td><td>7.72</td></tr>
+        <tr><td><code>lulu.techcreator.io</code></td><td>158</td><td>5.25</td></tr>
+        <tr><td><code>zachwilson.tech</code></td><td>304</td><td>3.07</td></tr>
+      </tbody>
+    </table>
+    <p>The numbers reflect the engagement patterns built into the simulation; the result that matters is that the job recovered them exactly. Every one of the 707 sessions came out with the right start time and event count, and the per-site averages matched the producer's ground truth.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Debugging and Validation</h2>
+    <p>The first version of the job never produced the per-site comparison. Working through why taught me how streaming jobs differ from batch ones:</p>
+    <ul class="findings">
+      <li><strong>A wait that never returns.</strong> The job waited for the session insert to finish before starting the averaging step. A Kafka stream never finishes, so the second step never ran. A single statement set runs both.</li>
+      <li><strong>Updating results need keys.</strong> A running average changes every time a session closes. Without a primary key on the output table, Flink cannot update rows and rejects the insert.</li>
+      <li><strong>Sinks do not create tables.</strong> Flink's JDBC connector writes to existing tables only, so both tables are now created in <code>init.sql</code>.</li>
+      <li><strong>Silent failures.</strong> Errors were caught and printed, so a failed job looked like it had succeeded. They now fail the job visibly.</li>
+      <li><strong>Infrastructure that disappears.</strong> The course's Kafka cluster is no longer available, so the job could not be run at all. The local setup and producer make it runnable anywhere.</li>
+    </ul>
+    <p>Six tests now cover session boundaries, separation by IP and host, out-of-order events, per-site averages, and the full simulated traffic against ground truth. All pass.</p>
+  </section>
+
+  <section class="section">
+    <h2>Tools and Technologies Used</h2>
+    <ul class="chips">
+      <li>Apache Flink (PyFlink)</li>
+      <li>Flink SQL / Table API</li>
+      <li>Apache Kafka</li>
+      <li>PostgreSQL</li>
+      <li>JDBC upsert sinks</li>
+      <li>Docker Compose</li>
+      <li>Python</li>
+      <li>pytest</li>
+      <li>Makefile</li>
+    </ul>
+  </section>
+
+  <section class="section alt">
+    <h2>Value Proposition</h2>
+    <p>Engagement metrics that update within minutes of user activity let teams react while it matters: spotting a page where visitors drop off, or a campaign that keeps people browsing. Event-time processing and keyed upserts keep those numbers correct even when events arrive late or the job restarts.</p>
+  </section>
+
+  <section class="section">
+    <h2>Unique Value</h2>
+    <p>The project treats a streaming job as something that has to be proven correct, not just started. It runs end to end on local infrastructure, and its output is checked against a known answer, which is rare for streaming code. It also documents the specific ways streaming differs from batch that broke the first version.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Relevance to My Professional Development</h2>
+    <p>Most of my experience is with batch pipelines. This project gave me hands-on understanding of event time, watermarks, windowing, and updating results, and of how to test streaming logic with bounded inputs. Working out why my first version never finished also showed me how Flink plans and runs a job.</p>
+  </section>
+
+  <section class="section">
+    <h2>Project Outcome</h2>
+    <ul class="stat-row">
+      <li><strong>707 / 707</strong><span>simulated sessions matched ground truth</span></li>
+      <li><strong>2</strong><span>outputs from one streaming job</span></li>
+      <li><strong>15 s</strong><span>watermark for out-of-order events</span></li>
+      <li><strong>6</strong><span>tests passing</span></li>
+    </ul>
+    <p>The project delivers a working PyFlink streaming job, PostgreSQL tables with upsert keys, a self-contained Docker environment with a traffic producer, and a test suite that validates the session logic end to end.</p>
+  </section>
+
+  <section class="section alt" id="repositories">
+    <h2>Code and References</h2>
+    <table class="repo-table">
+      <thead>
+        <tr><th>File</th><th>Purpose</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><a href="https://github.com/rumijha/data-engineering-bootcamp-Zach-Wilson/blob/main/week-5-apache-flink-training/src/job/assignment.py" target="_blank" rel="noopener">src/job/assignment.py</a></td><td>PyFlink streaming job</td></tr>
+        <tr><td><a href="https://github.com/rumijha/data-engineering-bootcamp-Zach-Wilson/blob/main/week-5-apache-flink-training/src/tests/test_assignment.py" target="_blank" rel="noopener">src/tests/test_assignment.py</a></td><td>Tests for the session logic</td></tr>
+        <tr><td><a href="https://github.com/rumijha/data-engineering-bootcamp-Zach-Wilson/blob/main/week-5-apache-flink-training/producer/produce_events.py" target="_blank" rel="noopener">producer/produce_events.py</a></td><td>Simulated traffic and ground truth</td></tr>
+        <tr><td><a href="https://github.com/rumijha/data-engineering-bootcamp-Zach-Wilson/blob/main/week-5-apache-flink-training/docker-compose.local.yml" target="_blank" rel="noopener">docker-compose.local.yml</a></td><td>Local Kafka, PostgreSQL, and producer</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li>Built during the DataExpert.io Data Engineering Bootcamp, taught by Zach Wilson</li>
+    </ul>
+  </section>
+
+</main>
+
+<footer>
+  <p>&copy; 2026 Rumi Jha &nbsp;|&nbsp; <a href="../index.html">Back to portfolio</a></p>
+</footer>
+
+</body>
+</html>
