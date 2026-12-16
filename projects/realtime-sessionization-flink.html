@@ -71,7 +71,7 @@
     </figure>
   </section>
 
-  <section class="section">
+  <section class="section alt">
     <h2>Objective</h2>
     <ul>
       <li>Sessionize a live stream of web events by IP address and host with a 5-minute inactivity gap.</li>
@@ -81,7 +81,7 @@
     </ul>
   </section>
 
-  <section class="section alt">
+  <section class="section">
     <h2>Process</h2>
     <ul>
       <li><strong>Event-time source:</strong> Defined the Kafka source in Flink SQL, converting the <code>event_time</code> string to a timestamp with a watermark of <code>event_timestamp − 15 seconds</code>. Kafka security is configurable: SASL_SSL with credentials for the hosted cluster, or plain connections for local Kafka. All settings come from environment variables.</li>
@@ -94,7 +94,7 @@
     </ul>
   </section>
 
-  <section class="section architecture-section">
+  <section class="section alt architecture-section">
     <h2>Sessions and Validation</h2>
     <figure class="project-figure">
       <img src="../images/flink-sessions.png" alt="Diagram: one visitor's events split into three sessions by gaps longer than five minutes; six passing tests; average events per session by host on simulated traffic">
@@ -102,7 +102,7 @@
     </figure>
   </section>
 
-  <section class="section alt">
+  <section class="section">
     <h2>Key Technique: Running Both Outputs in One Job</h2>
     <p>On a stream that never ends, waiting for one query to finish before starting the next means the second one never starts. Both inserts go into one statement set instead:</p>
     <pre class="code-sample"><code>sessions = sessionize(t_env, source_table)
@@ -115,7 +115,7 @@ statements.execute().wait()</code></pre>
     <p>Flink plans both outputs together and runs them as one job that reads Kafka once, and the per-host averages update the moment each session closes.</p>
   </section>
 
-  <section class="section">
+  <section class="section alt">
     <h2>Results</h2>
     <p>On three hours of simulated traffic (3,656 events in 707 sessions):</p>
     <table class="repo-table">
@@ -131,7 +131,7 @@ statements.execute().wait()</code></pre>
     <p>The numbers reflect the engagement patterns built into the simulation; the result that matters is that the job recovered them exactly. Every one of the 707 sessions came out with the right start time and event count, and the per-site averages matched the producer's ground truth.</p>
   </section>
 
-  <section class="section alt">
+  <section class="section">
     <h2>Debugging and Validation</h2>
     <p>The first version of the job never produced the per-site comparison. Working through why taught me how streaming jobs differ from batch ones:</p>
     <ul class="findings">
@@ -144,7 +144,7 @@ statements.execute().wait()</code></pre>
     <p>Six tests now cover session boundaries, separation by IP and host, out-of-order events, per-site averages, and the full simulated traffic against ground truth. All pass.</p>
   </section>
 
-  <section class="section">
+  <section class="section alt">
     <h2>Tools and Technologies Used</h2>
     <ul class="chips">
       <li>Apache Flink (PyFlink)</li>
@@ -159,22 +159,22 @@ statements.execute().wait()</code></pre>
     </ul>
   </section>
 
-  <section class="section alt">
+  <section class="section">
     <h2>Value Proposition</h2>
     <p>Engagement metrics that update within minutes of user activity let teams react while it matters: spotting a page where visitors drop off, or a campaign that keeps people browsing. Event-time processing and keyed upserts keep those numbers correct even when events arrive late or the job restarts.</p>
   </section>
 
-  <section class="section">
+  <section class="section alt">
     <h2>Unique Value</h2>
     <p>The project treats a streaming job as something that has to be proven correct, not just started. It runs end to end on local infrastructure, and its output is checked against a known answer, which is rare for streaming code. It also documents the specific ways streaming differs from batch that broke the first version.</p>
   </section>
 
-  <section class="section alt">
+  <section class="section">
     <h2>Relevance to My Professional Development</h2>
     <p>Most of my experience is with batch pipelines. This project gave me hands-on understanding of event time, watermarks, windowing, and updating results, and of how to test streaming logic with bounded inputs. Working out why my first version never finished also showed me how Flink plans and runs a job.</p>
   </section>
 
-  <section class="section">
+  <section class="section alt">
     <h2>Project Outcome</h2>
     <ul class="stat-row">
       <li><strong>707 / 707</strong><span>simulated sessions matched ground truth</span></li>
@@ -185,7 +185,7 @@ statements.execute().wait()</code></pre>
     <p>The project delivers a working PyFlink streaming job, PostgreSQL tables with upsert keys, a self-contained Docker environment with a traffic producer, and a test suite that validates the session logic end to end.</p>
   </section>
 
-  <section class="section alt" id="repositories">
+  <section class="section" id="repositories">
     <h2>Code and References</h2>
     <table class="repo-table">
       <thead>
