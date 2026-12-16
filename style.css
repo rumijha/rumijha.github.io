@@ -228,6 +228,10 @@ footer a { color: #fff; }
   text-align: left;
 }
 
+.card p {
+  text-align: left;
+}
+
 .project-figure {
   margin: 24px 0 0;
   text-align: center;
