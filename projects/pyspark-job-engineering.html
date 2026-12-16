@@ -68,7 +68,7 @@
     </figure>
   </section>
 
-  <section class="section">
+  <section class="section alt">
     <h2>Objective</h2>
     <ul>
       <li>Avoid shuffling large tables by choosing the right join strategy for each table, and prove the choice in Spark's physical plan.</li>
@@ -78,7 +78,7 @@
     </ul>
   </section>
 
-  <section class="section alt">
+  <section class="section">
     <h2>Process</h2>
     <ul>
       <li><strong>Broadcast joins:</strong> Set <code>spark.sql.autoBroadcastJoinThreshold</code> to <code>-1</code> so Spark broadcasts nothing on its own, then wrapped <code>medals</code> and <code>maps</code> in <code>broadcast()</code>. The job asserts that the executed plan contains a <code>BroadcastHashJoin</code>.</li>
@@ -90,7 +90,7 @@
     </ul>
   </section>
 
-  <section class="section">
+  <section class="section alt">
     <h2>Verifying the Plan in Code</h2>
     <p>Rather than trusting that a hint worked, the job reads the executed plan and fails if Spark chose a different strategy:</p>
     <pre class="code-sample"><code>def plan(df):
@@ -103,7 +103,7 @@ assert "Exchange hashpartitioning" not in plan(bucketed_join), "bucket join stil
     <p>This turns a performance decision into a check that runs every time, so a schema or configuration change that breaks the optimization is caught immediately.</p>
   </section>
 
-  <section class="section alt architecture-section">
+  <section class="section architecture-section">
     <h2>Tested Spark Jobs</h2>
     <figure class="project-figure">
       <img src="../images/spark-tested-jobs.png" alt="Diagram: fake input DataFrames go into a transformation function and are compared with expected output using chispa; table of 5 tests across 2 jobs, 2 of which caught bugs in the first version">
@@ -111,7 +111,7 @@ assert "Exchange hashpartitioning" not in plan(bucketed_join), "bucket join stil
     </figure>
   </section>
 
-  <section class="section">
+  <section class="section alt">
     <h2>Results</h2>
     <table class="repo-table">
       <thead>
@@ -140,7 +140,7 @@ assert "Exchange hashpartitioning" not in plan(bucketed_join), "bucket join stil
     <p>Sorting by the low-cardinality columns puts equal values next to each other, which Parquet's dictionary and run-length encoding compress better. The saving is modest here because high-cardinality IDs make up most of each row; on wide tables with more repeated values, the same technique saves much more.</p>
   </section>
 
-  <section class="section alt">
+  <section class="section">
     <h2>Debugging and Validation</h2>
     <p>Running the jobs on the full dataset and testing edge cases surfaced issues that looked fine in the code, which I fixed:</p>
     <ul class="findings">
@@ -152,7 +152,7 @@ assert "Exchange hashpartitioning" not in plan(bucketed_join), "bucket join stil
     </ul>
   </section>
 
-  <section class="section">
+  <section class="section alt">
     <h2>Tools and Technologies Used</h2>
     <ul class="chips">
       <li>Apache Spark</li>
@@ -167,22 +167,22 @@ assert "Exchange hashpartitioning" not in plan(bucketed_join), "bucket join stil
     </ul>
   </section>
 
-  <section class="section alt">
+  <section class="section">
     <h2>Value Proposition</h2>
     <p>Choosing join strategies deliberately, and checking them in the plan, cuts shuffle work on the largest tables and protects that gain from silent regressions. Testable job functions let transformation logic be verified in seconds on a laptop, before it runs on a cluster against production data.</p>
   </section>
 
-  <section class="section">
+  <section class="section alt">
     <h2>Unique Value</h2>
     <p>The project does not stop at applying optimization techniques; it measures them. Each join strategy is asserted against the executed plan, shuffle stages and row counts are compared before and after, and the sort-order experiment reports real file sizes, including the honest result that the gain here is small. The tests were written to probe edge cases, and they found real bugs.</p>
   </section>
 
-  <section class="section alt">
+  <section class="section">
     <h2>Relevance to My Professional Development</h2>
     <p>This project strengthened how I reason about distributed processing: where data moves, why it moves, and how to confirm what the engine actually does. It also built the habit of separating transformation logic from input and output so it can be tested, which carries over to any pipeline tool.</p>
   </section>
 
-  <section class="section">
+  <section class="section alt">
     <h2>Project Outcome</h2>
     <ul class="stat-row">
       <li><strong>2 → 0</strong><span>shuffle stages in the large-table join after bucketing</span></li>
@@ -193,7 +193,7 @@ assert "Exchange hashpartitioning" not in plan(bucketed_join), "bucket join stil
     <p>The project delivers a join-optimization job with plan assertions, four analytical answers, a measured sort-order comparison, and two PySpark jobs with a passing test suite.</p>
   </section>
 
-  <section class="section alt" id="repositories">
+  <section class="section" id="repositories">
     <h2>Code and References</h2>
     <table class="repo-table">
       <thead>
