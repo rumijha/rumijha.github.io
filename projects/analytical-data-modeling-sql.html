@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Analytical Data Modeling in SQL | Rumi Jha</title>
+  <meta name="description" content="Cumulative tables, SCD Type 2 history, compact fact tables, and analytical SQL patterns built in PostgreSQL on film, NBA, and web traffic data.">
+  <meta property="og:title" content="Analytical Data Modeling in SQL | Rumi Jha">
+  <meta property="og:description" content="Cumulative tables, SCD Type 2, bit-encoded activity, reduced facts, and analytical SQL patterns in PostgreSQL.">
+  <meta property="og:image" content="https://rumijha.github.io/images/sql-modeling-overview.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .project-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    .stat-row { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+    .stat-row li { background: #fff; border: 1px solid #e8e9ed; border-radius: 10px; padding: 16px 18px; }
+    .stat-row strong { display: block; font-size: 1.7rem; color: var(--navy); line-height: 1.2; }
+    .stat-row span { color: var(--muted); font-size: 0.92rem; }
+    .repo-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+    .repo-table th, .repo-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e8e9ed; vertical-align: top; }
+    .repo-table th { color: var(--navy); }
+    .findings li { margin-bottom: 12px; }
+    .code-sample { background: #14213d; color: #e8ecf4; border-radius: 10px; padding: 18px 20px; overflow-x: auto; font-size: 0.88rem; line-height: 1.55; }
+  </style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../index.html">Rumi Jha</a>
+  <nav>
+    <a href="../index.html#projects">&larr; All projects</a>
+    <a href="../index.html#contact">Contact</a>
+  </nav>
+</header>
+
+<main class="project-page">
+
+  <section class="project-hero">
+    <span class="badge">Data Engineering Bootcamp Project</span>
+    <h1>Analytical Data Modeling in SQL – Cumulative Tables, SCD Type 2, and Fact Modeling</h1>
+    <p class="focus">Dimensional Modeling | Fact Modeling | SCD Type 2 | Window Functions | PostgreSQL | Analytical SQL</p>
+    <p>A set of PostgreSQL models that turn raw film, NBA, and web traffic data into history-preserving dimensions, compact fact tables, and analysis-ready aggregates, using the modeling patterns large data teams rely on.</p>
+    <div class="project-links">
+      <a class="btn" href="https://github.com/rumijha/data-engineering-bootcamp-Zach-Wilson/tree/main/week-1-dimensional-data-modeling/homework" target="_blank" rel="noopener">Dimensional modeling SQL</a>
+      <a class="btn btn-outline" href="https://github.com/rumijha/data-engineering-bootcamp-Zach-Wilson/tree/main/week-2-fact-data-modeling/homework" target="_blank" rel="noopener">Fact modeling SQL</a>
+      <a class="btn btn-outline" href="https://github.com/rumijha/data-engineering-bootcamp-Zach-Wilson/tree/main/week-4-applying-analytical-patterns/homework" target="_blank" rel="noopener">Analytical patterns SQL</a>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Introduction</h2>
+    <p>Raw event and transaction tables answer "what happened in this row," but most business questions are about change over time: who became active, who churned, how an attribute evolved, and how activity trends across a month. Answering those from raw data means scanning and re-aggregating everything, every time.</p>
+    <p>This project applies the modeling patterns that solve that problem in production warehouses: cumulative tables that carry state forward, Slowly Changing Dimensions that keep every historical version of a record, compact fact tables that store a month of activity in a single row, and window-function patterns for state changes, rolling windows, and streaks. Everything is written in SQL and runs on PostgreSQL.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Description</h2>
+    <p>The project works with three datasets loaded into PostgreSQL:</p>
+    <ul>
+      <li><strong>Film data</strong> (<code>actor_films</code>): 169,770 actor–film records from 1970 to 2021, with votes and ratings.</li>
+      <li><strong>NBA data</strong> (<code>game_details</code>, <code>games</code>, <code>player_seasons</code>): player box scores, game results, and season-level player records.</li>
+      <li><strong>Web traffic data</strong> (<code>events</code>, <code>devices</code>): a month of site events with users, hosts, and browser types.</li>
+    </ul>
+    <p>It is organized into three parts:</p>
+    <ul>
+      <li><strong>Dimensional modeling:</strong> a cumulative <code>actors</code> table and an <code>actors_history_scd</code> Type 2 table, with both a one-pass backfill and an incremental yearly load.</li>
+      <li><strong>Fact modeling:</strong> a deduplicated NBA fact table, cumulative activity tables for users and hosts, a bit-encoded activity column, and a monthly reduced fact table.</li>
+      <li><strong>Analytical patterns:</strong> player state-change tracking, multi-grain aggregation with <code>GROUPING SETS</code>, a rolling 90-game window, and a gaps-and-islands streak query.</li>
+    </ul>
+  </section>
+
+  <section class="section architecture-section">
+    <h2>Model Overview</h2>
+    <figure class="project-figure">
+      <img src="../images/sql-modeling-overview.png" alt="Diagram: film data modeled into a cumulative actors table and SCD Type 2 history; NBA data into a deduplicated fact table and analytical queries; web traffic into cumulative activity arrays, a bit-encoded datelist, and a reduced monthly fact">
+      <figcaption>Each dataset feeds a different family of models. Color shows the modeling area: dimensional, fact, or analytical.</figcaption>
+    </figure>
+  </section>
+
+  <section class="section alt architecture-section">
+    <h2>SCD Type 2 in Practice</h2>
+    <figure class="project-figure">
+      <img src="../images/sql-modeling-scd2.png" alt="Diagram: one actor's 52 yearly snapshot rows collapse into 4 SCD rows using LAG, a change flag, a running SUM, and grouping; the incremental load merges a new year through historical, unchanged, changed, and new branches">
+      <figcaption>Real output for one actor: 52 yearly snapshots become 4 history rows, one per unchanged period. The incremental load then adds each new year without rewriting history.</figcaption>
+    </figure>
+  </section>
+
+  <section class="section">
+    <h2>Objective</h2>
+    <p>The objective was to model raw data so that questions about history and activity can be answered from small, purpose-built tables instead of full scans of raw data. That meant:</p>
+    <ul>
+      <li>Keeping a complete, queryable history of how each actor's quality class and activity status changed over 52 years.</li>
+      <li>Producing a clean, deduplicated fact table with clear dimension and measure columns.</li>
+      <li>Storing a month of user and host activity in one row each, so weekly and monthly metrics come from simple array and bit operations.</li>
+      <li>Answering analytical questions, such as player lifecycle states, in single, efficient SQL queries.</li>
+    </ul>
+  </section>
+
+  <section class="section alt">
+    <h2>Process</h2>
+    <ul>
+      <li><strong>Cumulative table design:</strong> Built <code>actors</code> one year at a time with a <code>FULL OUTER JOIN</code> between last year's snapshot and this year's films. New films append to a <code>film_stats[]</code> array of a custom composite type; <code>quality_class</code> (an ENUM) is recomputed from the year's average rating; actors without films carry forward as inactive.</li>
+      <li><strong>SCD Type 2 backfill:</strong> Rebuilt full history in one pass. <code>LAG()</code> compares each year with the previous one, a flag marks changes, and a running <code>SUM()</code> of that flag gives every unchanged streak the same ID, which is then collapsed into one row with <code>MIN</code> and <code>MAX</code> years.</li>
+      <li><strong>SCD Type 2 incremental load:</strong> Merged a new year without reprocessing history using four branches: historical rows pass through, unchanged rows extend their end date, changed rows close the old version and open a new one (using <code>UNNEST</code> over a typed array to emit two rows from one), and new actors get a fresh row. The branches are combined with <code>UNION ALL</code>.</li>
+      <li><strong>Fact table deduplication:</strong> Removed duplicate box-score rows with <code>ROW_NUMBER()</code> over game, team, and player, joined game dates, parsed <code>MM:SS</code> minutes into decimals, and derived did-not-play, did-not-dress, and not-with-team flags from free-text comments. Columns are prefixed <code>dim_</code> and <code>m_</code> to separate dimensions from measures.</li>
+      <li><strong>Cumulative activity and bit encoding:</strong> Accumulated each user's active dates per browser type in a <code>DATE[]</code> column, then converted a month of activity into a <code>BIT(32)</code> value where each bit is one day. <code>BIT_COUNT()</code> on the value, or on the value masked with the last seven bits, gives monthly and weekly active days without touching raw events.</li>
+      <li><strong>Reduced fact table:</strong> Stored daily hit counts and unique visitors for each host as integer arrays, one row per host per month, padding earlier days with <code>ARRAY_FILL</code> and upserting with <code>ON CONFLICT</code>.</li>
+      <li><strong>Analytical patterns:</strong> Tracked each player's season-by-season state (New, Continued Playing, Retired, Stayed Retired, Returned from Retirement) with a cumulative table; aggregated at three grains in one pass with <code>GROUPING SETS</code> and <code>GROUPING()</code> labels; counted wins over any 90-game stretch with <code>ROWS BETWEEN 89 PRECEDING AND CURRENT ROW</code>; and found the longest scoring streak with the gaps-and-islands technique.</li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>Key Technique: Bit-Encoded Activity</h2>
+    <p>Instead of storing one row per user per day, each user's month becomes a single 32-bit value. The most recent day is the leftmost bit:</p>
+    <pre class="code-sample"><code>-- 1 bit per day, most recent day first
+SUM(CASE WHEN is_active THEN POW(2, 31 - days_since) ELSE 0 END)::bigint::bit(32)
+
+-- days active in the month, and in the last 7 days
+BIT_COUNT(datelist_int)
+BIT_COUNT(B'11111110000000000000000000000000' &amp; datelist_int)</code></pre>
+    <p>Monthly and weekly activity metrics become a single bitwise operation on one row, a pattern suited to daily, weekly, and monthly active-user reporting at large scale.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Tools and Technologies Used</h2>
+    <ul class="chips">
+      <li>PostgreSQL</li>
+      <li>SQL</li>
+      <li>Window functions</li>
+      <li>CTEs</li>
+      <li>Composite types and ENUMs</li>
+      <li>Arrays</li>
+      <li>Bit operations</li>
+      <li>GROUPING SETS</li>
+      <li>Docker</li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>Value Proposition</h2>
+    <p>These models move the expensive work to load time. Once history and activity are modeled, questions such as "what was this actor's status in 1985," "how many days was this user active last week," or "how much traffic did each host get this month" become small lookups instead of full scans of raw data. Incremental loads keep the tables current by processing only the newest period.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Unique Value</h2>
+    <p>The project goes beyond standard star schemas to the patterns used for large-scale analytics: cumulative tables, Type 2 history with both backfill and incremental paths, array-based reduced facts, and bit-level activity encoding. Each model is built to be rerun safely: loads read the previous snapshot plus new data, so running a load again produces the same result.</p>
+  </section>
+
+  <section class="section">
+    <h2>Relevance to My Professional Development</h2>
+    <p>Tracking how records change over time is central to the analytics work I do, where a person's status, program, or eligibility can change many times. This project deepened my understanding of how to model that history reliably, and of the tradeoffs between storing every row, storing only changes, and compressing activity into arrays and bits.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Results</h2>
+    <p>Run on the bootcamp NBA dataset (games from January 2016 to December 2022, all game types included), the analytical queries answer:</p>
+    <table class="repo-table">
+      <thead>
+        <tr><th>Question</th><th>Pattern</th><th>Answer</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Most points for a single team</td><td>GROUPING SETS</td><td>Giannis Antetokounmpo, Milwaukee Bucks: 15,556</td></tr>
+        <tr><td>Most points in a single season</td><td>GROUPING SETS</td><td>James Harden, 2018 season: 3,247</td></tr>
+        <tr><td>Most games won</td><td>GROUPING SETS</td><td>Golden State Warriors: 445 of 690</td></tr>
+        <tr><td>Most wins in any 90-game stretch</td><td>Rolling window</td><td>Golden State Warriors: 77</td></tr>
+        <tr><td>LeBron James's longest run of 11+ point games</td><td>Gaps and islands</td><td>134 games (Oct 2016 – Jan 2018)</td></tr>
+      </tbody>
+    </table>
+    <p>On the web traffic side, January's activity for 1,427 users compresses into one 32-bit value each; 550 of them were active in the final week of the month.</p>
+  </section>
+
+  <section class="section">
+    <h2>Debugging and Validation</h2>
+    <p>I loaded the full datasets into PostgreSQL, ran every query end to end, and checked the outputs against known facts and against each other. That surfaced several issues, which I fixed:</p>
+    <ul class="findings">
+      <li><strong>Inflated totals from a join.</strong> The GROUPING SETS query joined game data to <code>player_seasons</code>, which repeats every game once per season a player played. Nikola Jokić's points came out at 86,758 instead of 12,368. Taking season and results from the <code>games</code> table, after deduplication, fixed the grain.</li>
+      <li><strong>Names are not keys.</strong> The SCD table was keyed on actor name, and six names in the dataset belong to more than one actor, so the full backfill failed on duplicate keys. Keying on <code>actorid</code> fixed it.</li>
+      <li><strong>Order matters for windows.</strong> The streak and 90-game queries ordered games by ID, which mixes preseason, regular season, and playoff games out of date order. They now order by game date, count each game once, and the streak counts only games actually played.</li>
+      <li><strong>A rounding change to a business rule.</strong> Quality classes were assigned from a rounded average rating, so an average of 8.4 was labeled "good" instead of "star." The thresholds now apply to the actual average.</li>
+      <li><strong>Pipeline steps that never ran.</strong> The cumulative user-activity load referenced a column that did not exist, which also left the bit-encoding step with no input. The hosts load wrapped dates in an extra array dimension. Both are corrected and run across the full month.</li>
+    </ul>
+    <p><strong>Proof that the SCD logic is consistent:</strong> running the incremental load for 1974 on top of the 1973 backfill produces exactly the same rows as a full backfill through 1974, with zero differences in either direction.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Project Outcome</h2>
+    <ul class="stat-row">
+      <li><strong>169,770</strong><span>actor–film records, 1970–2021</span></li>
+      <li><strong>119,331</strong><span>SCD history rows built from 249,082 yearly snapshots</span></li>
+      <li><strong>289</strong><span>duplicate box-score rows removed from 246,043</span></li>
+      <li><strong>0</strong><span>differences between incremental and full SCD loads</span></li>
+    </ul>
+    <p>The project delivers DDL and load queries for eight modeled tables, a one-pass SCD backfill and a matching incremental load, and four analytical query patterns, all validated end to end on the full datasets. Run season by season from 1996 to 2022, the player tracking model also captures multi-stage careers. For example, Michael Jordan appears as Retired in 1998, Returned from Retirement in 2001, and Retired again in 2003.</p>
+  </section>
+
+  <section class="section" id="repositories">
+    <h2>Code and References</h2>
+    <table class="repo-table">
+      <thead>
+        <tr><th>Part</th><th>Folder</th><th>Focus</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td><a href="https://github.com/rumijha/data-engineering-bootcamp-Zach-Wilson/tree/main/week-1-dimensional-data-modeling/homework" target="_blank" rel="noopener">week-1-dimensional-data-modeling</a></td><td>Cumulative table, SCD Type 2 backfill and incremental load</td></tr>
+        <tr><td>2</td><td><a href="https://github.com/rumijha/data-engineering-bootcamp-Zach-Wilson/tree/main/week-2-fact-data-modeling/homework" target="_blank" rel="noopener">week-2-fact-data-modeling</a></td><td>Deduplicated fact, cumulative activity, bit encoding, reduced fact</td></tr>
+        <tr><td>3</td><td><a href="https://github.com/rumijha/data-engineering-bootcamp-Zach-Wilson/tree/main/week-4-applying-analytical-patterns/homework" target="_blank" rel="noopener">week-4-applying-analytical-patterns</a></td><td>State tracking, GROUPING SETS, rolling windows, gaps and islands</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li>Built during the DataExpert.io Data Engineering Bootcamp, taught by Zach Wilson</li>
+    </ul>
+  </section>
+
+</main>
+
+<footer>
+  <p>&copy; 2026 Rumi Jha &nbsp;|&nbsp; <a href="../index.html">Back to portfolio</a></p>
+</footer>
+
+</body>
+</html>
