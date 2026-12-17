@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Halo Multiplayer Tableau Dashboards | Rumi Jha</title>
+  <meta name="description" content="Executive and exploratory Tableau dashboards on Halo multiplayer data, modeled with Tableau relationships and validated against the source data.">
+  <meta property="og:title" content="Halo Multiplayer Tableau Dashboards | Rumi Jha">
+  <meta property="og:description" content="Two interactive Tableau Public dashboards, with every key figure checked against the source data.">
+  <meta property="og:image" content="https://rumijha.github.io/images/tableau-data-model.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .project-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    .stat-row { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+    .stat-row li { background: #fff; border: 1px solid #e8e9ed; border-radius: 10px; padding: 16px 18px; }
+    .stat-row strong { display: block; font-size: 1.7rem; color: var(--navy); line-height: 1.2; }
+    .stat-row span { color: var(--muted); font-size: 0.92rem; }
+    .repo-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+    .repo-table th, .repo-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e8e9ed; vertical-align: top; }
+    .repo-table th { color: var(--navy); }
+    .findings li { margin-bottom: 12px; }
+    .viz-frame { width: 100%; height: 860px; border: 1px solid #e8e9ed; border-radius: 10px; background: #fff; }
+    .viz-note { color: var(--muted); font-size: 0.92rem; }
+  </style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../index.html">Rumi Jha</a>
+  <nav>
+    <a href="../index.html#projects">&larr; All projects</a>
+    <a href="../index.html#contact">Contact</a>
+  </nav>
+</header>
+
+<main class="project-page">
+
+  <section class="project-hero">
+    <span class="badge">Data Engineering Bootcamp Project</span>
+    <h1>Halo Multiplayer Analytics – Executive and Exploratory Tableau Dashboards</h1>
+    <p class="focus">Tableau | Data Visualization | Data Modeling | Dashboard Design | Data Validation</p>
+    <p>Two interactive Tableau dashboards on a year of Halo 5 multiplayer data: an executive view of win trends and a self-service view of player performance and medals, with every key figure checked against the source data.</p>
+    <div class="project-links">
+      <a class="btn" href="https://public.tableau.com/views/HWTableauWorkbook/ExecutiveDashboard" target="_blank" rel="noopener">Executive dashboard</a>
+      <a class="btn btn-outline" href="https://public.tableau.com/views/HWTableauWorkbook/ExploratoryDashboard" target="_blank" rel="noopener">Exploratory dashboard</a>
+      <a class="btn btn-outline" href="https://github.com/rumijha/data-engineering-bootcamp-Zach-Wilson/tree/main/week-6-data-visualization-and-impact-training/homework" target="_blank" rel="noopener">Workbook on GitHub</a>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Introduction</h2>
+    <p>Different audiences need different dashboards. Executives want a few trends they can read at a glance; analysts want to click into the details and answer their own questions. This project builds both from the same data: match results, player statistics, and medals from Halo 5 multiplayer games between October 2015 and September 2016.</p>
+    <p>The data spans four tables at different levels of detail, so getting the numbers right depends on connecting them correctly. Checking the dashboards against the source data turned out to be as important as designing them.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Description</h2>
+    <p>The workbook connects four tables with Tableau relationships:</p>
+    <ul>
+      <li><strong>match_details</strong> (151,761 rows): each player's statistics in each match, including the side they played on and whether they won.</li>
+      <li><strong>matches</strong> (24,025 rows): match details such as map, playlist, and completion date.</li>
+      <li><strong>medals_matches_players</strong> (755,229 rows): how many of each medal a player earned in a match.</li>
+      <li><strong>medals</strong>: medal names and classifications.</li>
+    </ul>
+    <p>The <strong>Executive Dashboard</strong> shows wins by side (red vs. blue) and how the share of wins changes month by month. The <strong>Exploratory Dashboard</strong> shows wins per player, medals earned, the most common medals over time, and the highest-ranked players, and every chart filters the others when you click a player or medal.</p>
+  </section>
+
+  <section class="section architecture-section">
+    <h2>Data Model and Dashboards</h2>
+    <figure class="project-figure">
+      <img src="../images/tableau-data-model.png" alt="Diagram: match_details relates to matches on match_id and to medals_matches_players on match_id and player_gamertag; medals_matches_players relates to medals on medal_id; they feed an executive dashboard of wins by side and an exploratory dashboard of player wins, medals, and rank">
+      <figcaption>Medals are related to player statistics on both match and player, so each medal stays with the player who earned it.</figcaption>
+    </figure>
+  </section>
+
+  <section class="section alt">
+    <h2>Objective</h2>
+    <ul>
+      <li>Give a high-level audience a quick view of win trends without needing to filter or explore.</li>
+      <li>Let analysts explore player performance and medals on their own, with charts that respond to each other.</li>
+      <li>Make sure every number on both dashboards matches the underlying data.</li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>Process</h2>
+    <ul>
+      <li><strong>Data modeling:</strong> Related the four tables in Tableau. Player statistics connect to matches on <code>match_id</code>, and to medals on both <code>match_id</code> and <code>player_gamertag</code>, so measures are calculated at the right level of detail.</li>
+      <li><strong>Executive Dashboard:</strong> Built a Top N chart of winning sides, a percent-of-total trend of win share by month, and per-side trend lines. Aliases label the sides Red and Blue instead of 0 and 1.</li>
+      <li><strong>Exploratory Dashboard:</strong> Built wins per player, total medals by type, a stacked area chart of the five most-earned medals over time (Top N by medals earned), and the 50 players with the highest rank reached.</li>
+      <li><strong>Interactivity:</strong> Added filter actions so that clicking a player or medal in any chart filters the rest of the dashboard.</li>
+      <li><strong>Validation:</strong> Recomputed the key figures directly from the source CSV files and compared them with each chart, then corrected the charts that did not match and republished.</li>
+    </ul>
+  </section>
+
+  <section class="section alt">
+    <h2>Executive Dashboard</h2>
+    <iframe class="viz-frame" src="https://public.tableau.com/views/HWTableauWorkbook/ExecutiveDashboard?:embed=y&amp;:showVizHome=no&amp;:display_count=n&amp;:tabs=no&amp;:toolbar=yes" title="Executive Dashboard: wins by side over time" loading="lazy" allowfullscreen></iframe>
+    <p class="viz-note">Live from Tableau Public. If it does not load, <a href="https://public.tableau.com/views/HWTableauWorkbook/ExecutiveDashboard" target="_blank" rel="noopener">open the Executive Dashboard</a>.</p>
+  </section>
+
+  <section class="section">
+    <h2>Exploratory Dashboard</h2>
+    <iframe class="viz-frame" src="https://public.tableau.com/views/HWTableauWorkbook/ExploratoryDashboard?:embed=y&amp;:showVizHome=no&amp;:display_count=n&amp;:tabs=no&amp;:toolbar=yes" title="Exploratory Dashboard: player wins, medals, and rank" loading="lazy" allowfullscreen></iframe>
+    <p class="viz-note">Click any player or medal to filter the other charts. If it does not load, <a href="https://public.tableau.com/views/HWTableauWorkbook/ExploratoryDashboard" target="_blank" rel="noopener">open the Exploratory Dashboard</a>.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Key Findings</h2>
+    <ul class="stat-row">
+      <li><strong>37,458</strong><span>player-match wins for Blue, vs. 34,722 for Red</span></li>
+      <li><strong>1,671</strong><span>wins for the top player, EcZachly, in 3,325 matches</span></li>
+      <li><strong>649,234</strong><span>Headshot medals, the most-earned medal by far</span></li>
+      <li><strong>151</strong><span>highest Spartan rank reached</span></li>
+    </ul>
+    <ul class="findings">
+      <li><strong>Headshots dominate.</strong> Headshot medals outnumber the next most common medal, Double Kill (110,617), by nearly six to one.</li>
+      <li><strong>Blue won slightly more often than Red</strong> across the year in this sample.</li>
+      <li><strong>The top of the rank ladder is crowded.</strong> The 50 highest-ranked players all reached between rank 148 and the maximum of 151.</li>
+    </ul>
+  </section>
+
+  <section class="section architecture-section">
+    <h2>Validating the Dashboards</h2>
+    <figure class="project-figure">
+      <img src="../images/tableau-corrections.png" alt="Table: before and after corrections. Wins per player 12,240 to 1,671; Spartan rank summed 1,617,745 to highest reached 151; teams 0, 1, 3 to red vs. blue sides; Headshot 123,115 rows to 649,234 medals">
+      <figcaption>Four charts in the first version showed wrong numbers. Each was traced to a cause, fixed, and confirmed in the republished dashboards.</figcaption>
+    </figure>
+    <ul class="findings">
+      <li><strong>Relationships decide the numbers.</strong> Medals were first related to the other tables by match only, so every player was credited with every win in the matches where they earned a medal. Relating on match and player fixed a 7× overcount.</li>
+      <li><strong>Aggregation has to fit the field.</strong> Spartan rank is a level, so summing it measured how much someone played. The highest rank reached is the meaningful value.</li>
+      <li><strong>Know what an ID means.</strong> <code>team_id</code> is the side a player was on in a match, not a team, so "top teams" was really red vs. blue.</li>
+      <li><strong>Count the right thing.</strong> Medal charts were counting rows in the reference table instead of adding up the medals earned.</li>
+    </ul>
+  </section>
+
+  <section class="section alt">
+    <h2>Tools and Technologies Used</h2>
+    <ul class="chips">
+      <li>Tableau Public</li>
+      <li>Tableau relationships</li>
+      <li>Table calculations</li>
+      <li>Top N filters</li>
+      <li>Filter actions</li>
+      <li>Aliases</li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>Value Proposition</h2>
+    <p>Two dashboards from one data source serve two audiences: leaders get a clear, fixed view of the trends that matter, and analysts get a tool to answer their own questions without new reports. Validating the numbers before publishing protects the most important thing a dashboard has: people's trust in it.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Unique Value</h2>
+    <p>The project shows the part of dashboard work that is easy to skip: confirming that what the chart shows is what the data says. Each correction is documented with its before-and-after numbers and its root cause, from a relationship at the wrong level of detail to an aggregation that did not fit the field.</p>
+  </section>
+
+  <section class="section">
+    <h2>Relevance to My Professional Development</h2>
+    <p>This project strengthened how I design for an audience, deciding what belongs on an executive view and what belongs in a tool for exploration. It also showed me how directly the data model drives what a dashboard displays, and made checking published figures against the source a standard part of my process.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Project Outcome</h2>
+    <ul class="stat-row">
+      <li><strong>2</strong><span>published, interactive dashboards</span></li>
+      <li><strong>4</strong><span>related tables, 930,000+ rows</span></li>
+      <li><strong>4</strong><span>charts corrected after validation</span></li>
+      <li><strong>7×</strong><span>overcount removed from player wins</span></li>
+    </ul>
+    <p>The project delivers an Executive Dashboard and an Exploratory Dashboard on Tableau Public, a packaged workbook with its data, and documentation of the data model and each correction.</p>
+  </section>
+
+  <section class="section" id="repositories">
+    <h2>Links and References</h2>
+    <table class="repo-table">
+      <thead>
+        <tr><th>Resource</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><a href="https://public.tableau.com/views/HWTableauWorkbook/ExecutiveDashboard" target="_blank" rel="noopener">Executive Dashboard</a></td><td>Wins by side and over time</td></tr>
+        <tr><td><a href="https://public.tableau.com/views/HWTableauWorkbook/ExploratoryDashboard" target="_blank" rel="noopener">Exploratory Dashboard</a></td><td>Player wins, medals, and rank with filter actions</td></tr>
+        <tr><td><a href="https://github.com/rumijha/data-engineering-bootcamp-Zach-Wilson/tree/main/week-6-data-visualization-and-impact-training/homework" target="_blank" rel="noopener">Workbook and documentation</a></td><td>Packaged Tableau workbook and README</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li>Built during the DataExpert.io Data Engineering Bootcamp, taught by Zach Wilson</li>
+    </ul>
+  </section>
+
+</main>
+
+<footer>
+  <p>&copy; 2026 Rumi Jha &nbsp;|&nbsp; <a href="../index.html">Back to portfolio</a></p>
+</footer>
+
+</body>
+</html>
