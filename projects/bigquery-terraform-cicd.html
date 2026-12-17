@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BigQuery as Code with Terraform and GitLab CI/CD | Rumi Jha</title>
+  <meta name="description" content="BigQuery views and SQL functions version-controlled with Terraform and deployed through a GitLab CI/CD pipeline with a reviewed plan and a manual apply.">
+  <meta property="og:title" content="BigQuery as Code: Terraform + GitLab CI/CD | Rumi Jha">
+  <meta property="og:description" content="BigQuery views and functions defined in Terraform, deployed by a GitLab pipeline with plan review and manual apply.">
+  <meta property="og:image" content="https://rumijha.github.io/images/bq-terraform-pipeline.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .project-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    .stat-row { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+    .stat-row li { background: #fff; border: 1px solid #e8e9ed; border-radius: 10px; padding: 16px 18px; }
+    .stat-row strong { display: block; font-size: 1.7rem; color: var(--navy); line-height: 1.2; }
+    .stat-row span { color: var(--muted); font-size: 0.92rem; }
+    .repo-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+    .repo-table th, .repo-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e8e9ed; vertical-align: top; }
+    .repo-table th { color: var(--navy); }
+    .findings li { margin-bottom: 12px; }
+    .code-sample { background: #14213d; color: #e8ecf4; border-radius: 10px; padding: 18px 20px; overflow-x: auto; font-size: 0.88rem; line-height: 1.55; }
+  </style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../index.html">Rumi Jha</a>
+  <nav>
+    <a href="../index.html#projects">&larr; All projects</a>
+    <a href="../index.html#contact">Contact</a>
+  </nav>
+</header>
+
+<main class="project-page">
+
+  <section class="project-hero">
+    <span class="badge">Individual Project - Rebuilt from Tech Mahindra Work</span>
+    <h1>BigQuery as Code – Terraform and GitLab CI/CD for Views and Functions</h1>
+    <p class="focus">Infrastructure as Code | Terraform | Google BigQuery | GitLab CI/CD | Docker | Google Cloud</p>
+    <p>A version-controlled deployment workflow for BigQuery: views and SQL functions are defined in Terraform, every change is planned automatically in a GitLab pipeline, and nothing reaches BigQuery until a person reviews the plan and approves it.</p>
+    <div class="project-links">
+      <a class="btn" href="https://github.com/rumijha/bq-gcp-objects" target="_blank" rel="noopener">View code on GitHub</a>
+      <a class="btn btn-outline" href="https://github.com/rumijha/bq-gcp-objects/blob/main/.gitlab-ci.yml" target="_blank" rel="noopener">Pipeline definition</a>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Introduction</h2>
+    <p>In many teams, BigQuery views and functions are created and edited directly in the console. Changes are hard to review, there is no history of who changed what, and dev and production drift apart. When a view breaks a dashboard, nobody can say what changed or roll it back.</p>
+    <p>This project manages those objects the way application code is managed: in Git, reviewed before release, and deployed by a pipeline. It replicates a deployment workflow I worked on at Tech Mahindra, rebuilt from scratch on my own Google Cloud project with public data, so the full setup can be shared and run by anyone.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Description</h2>
+    <p>Each BigQuery object is one Terraform file in a folder that mirrors its location in BigQuery (<code>bigquery/&lt;project&gt;/&lt;dataset&gt;/</code>). The repository contains:</p>
+    <ul>
+      <li><strong>A production dataset</strong> (<code>rpt_analytics</code>) with a SQL function, <code>GENDER_LABEL</code>, and a view, <code>v_top_names_by_state</code>, that uses it to find the most popular baby name in each state and year from Google's public <code>usa_names</code> dataset.</li>
+      <li><strong>A development dataset</strong> (<code>dev_rpt_analytics</code>) with its own view and fully separate Terraform state, for trying changes before production.</li>
+      <li><strong>A three-stage GitLab pipeline</strong>: build a Terraform Docker image, run <code>plan</code> automatically on every update to <code>main</code>, and run <code>apply</code> only when someone presses play after reviewing the plan.</li>
+      <li><strong>Remote state</strong> in a versioned Cloud Storage bucket, with a separate prefix for every dataset.</li>
+    </ul>
+  </section>
+
+  <section class="section architecture-section">
+    <h2>Deployment Pipeline</h2>
+    <figure class="project-figure">
+      <img src="../images/bq-terraform-pipeline.png" alt="Diagram: a Terraform file change is merged to main; GitLab CI/CD builds a Terraform image, runs plan automatically, and runs apply after a manual review, deploying BigQuery views and functions and storing Terraform state in Cloud Storage">
+      <figcaption>Plan runs automatically; apply waits for a person. The apply job runs exactly the plan that was reviewed.</figcaption>
+    </figure>
+  </section>
+
+  <section class="section alt">
+    <h2>Objective</h2>
+    <ul>
+      <li>Put every BigQuery view and function under version control, with a clear history of changes.</li>
+      <li>Require a reviewed plan before any change reaches BigQuery.</li>
+      <li>Keep development and production fully separate, including their Terraform state.</li>
+      <li>Make adding a new object or dataset a matter of adding a file or a folder, with no pipeline changes.</li>
+      <li>Keep credentials out of the repository entirely.</li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>Process</h2>
+    <ul>
+      <li><strong>Google Cloud setup:</strong> Created the datasets, a versioned Cloud Storage bucket for Terraform state, and a dedicated service account with only the roles it needs: BigQuery Data Editor on the project and Storage Admin on the state bucket.</li>
+      <li><strong>Terraform objects:</strong> Wrote one file per object, with SQL kept readable between heredoc markers. The view depends on the function through <code>depends_on</code>, so Terraform always creates the function first. Views carry a <code>managed_with = terraform</code> label so anyone in the console can see they are code-managed.</li>
+      <li><strong>Isolated state:</strong> Gave each dataset its own backend prefix matching its folder path, with every development prefix starting with <code>dev/</code>, so no configuration can overwrite another's state.</li>
+      <li><strong>Pinned tools:</strong> Built a Docker image with Terraform 1.0.4 and pinned the Google provider to 4.84.0, so the plan and apply jobs always run identical versions.</li>
+      <li><strong>Pipeline script:</strong> Wrote <code>ci/terraform.sh</code>, which finds every folder containing a <code>main.tf</code> and runs init and plan or apply in each one. Plans are saved as pipeline artifacts, and apply refuses to run without a saved plan.</li>
+      <li><strong>Secrets:</strong> Stored the service account key as a protected GitLab File variable, available only to the protected <code>main</code> branch, and excluded key files in <code>.gitignore</code>.</li>
+      <li><strong>Workflow:</strong> Changes go through a branch and merge request; merging to <code>main</code> triggers the plan, and a manual click applies it.</li>
+    </ul>
+  </section>
+
+  <section class="section alt architecture-section">
+    <h2>Repository Standards</h2>
+    <figure class="project-figure">
+      <img src="../images/bq-repo-layout.png" alt="Diagram: repository folders mirror BigQuery projects and datasets with one Terraform file per object; each dataset has its own state prefix in Cloud Storage, and dev prefixes start with dev/">
+      <figcaption>The folder structure, file names, state prefixes, and resource names all follow the same path, so any object can be found from its BigQuery name.</figcaption>
+    </figure>
+  </section>
+
+  <section class="section">
+    <h2>Key Technique: Apply Only What Was Reviewed</h2>
+    <p>The plan stage saves a plan file for every dataset. The apply stage uses those exact files instead of planning again, so what runs is what was reviewed:</p>
+    <pre class="code-sample"><code># every folder with a main.tf is one dataset
+mapfile -t TF_DIRS &lt; &lt;(find . -name main.tf -not -path "*/.terraform/*" \
+                         -exec dirname {} \; | sort)
+
+for dir in "${TF_DIRS[@]}"; do
+  cd "$ROOT_DIR/$dir" &amp;&amp; terraform init -input=false
+  if [[ "$ACTION" == "plan" ]]; then
+    terraform plan -input=false -out="$plan_file"
+  else
+    terraform apply -input=false "$plan_file"   # the reviewed plan, nothing else
+  fi
+done</code></pre>
+    <p>If anything changed between review and approval, Terraform rejects the stale plan and the pipeline has to run again, so an unreviewed change can never slip through.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Tools and Technologies Used</h2>
+    <ul class="chips">
+      <li>Terraform</li>
+      <li>Google BigQuery</li>
+      <li>Google Cloud Storage</li>
+      <li>Google Cloud IAM</li>
+      <li>GitLab CI/CD</li>
+      <li>Docker</li>
+      <li>Bash</li>
+      <li>Python</li>
+      <li>SQL</li>
+      <li>Git</li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>Value Proposition</h2>
+    <p>Treating BigQuery objects as code gives a data team what software teams already have: reviewed changes, a full history, rollback by reverting a commit, and matching dev and production setups. Changes made by hand in the console are overwritten by the next pipeline run, so the repository is always the single source of truth.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Unique Value</h2>
+    <p>The setup is built for growth with no extra work: a new object is a new file, and a new dataset is a new folder, which the pipeline discovers on its own. Isolated state per dataset limits the impact of any mistake, and applying only the saved plan closes the gap between what a reviewer approved and what actually runs.</p>
+  </section>
+
+  <section class="section">
+    <h2>Relevance to My Professional Development</h2>
+    <p>At Tech Mahindra I worked within this workflow; rebuilding it end to end on my own, from IAM roles and state storage to the pipeline itself, gave me a full understanding of how each piece fits together and why the standards exist. It connects the data engineering work I do in SQL and Python with the infrastructure and release practices that keep it reliable.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Project Outcome</h2>
+    <ul class="stat-row">
+      <li><strong>3</strong><span>pipeline stages: build, plan, manual apply</span></li>
+      <li><strong>2</strong><span>environments with fully separate state</span></li>
+      <li><strong>3</strong><span>BigQuery objects managed: 1 SQL function, 2 views</span></li>
+      <li><strong>0</strong><span>credentials stored in the repository</span></li>
+    </ul>
+    <p>The project delivers a working GitLab pipeline that deploys BigQuery views and functions from Terraform, versioned remote state, a reusable deployment script, and a README that walks through the full setup, from creating the Google Cloud resources to running the pipeline and practicing the change workflow.</p>
+  </section>
+
+  <section class="section" id="repositories">
+    <h2>Code and References</h2>
+    <table class="repo-table">
+      <thead>
+        <tr><th>File</th><th>Purpose</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><a href="https://github.com/rumijha/bq-gcp-objects/blob/main/.gitlab-ci.yml" target="_blank" rel="noopener">.gitlab-ci.yml</a></td><td>Three-stage pipeline</td></tr>
+        <tr><td><a href="https://github.com/rumijha/bq-gcp-objects/blob/main/ci/terraform.sh" target="_blank" rel="noopener">ci/terraform.sh</a></td><td>Finds each dataset and runs plan or apply</td></tr>
+        <tr><td><a href="https://github.com/rumijha/bq-gcp-objects/tree/main/bigquery/bigquery-views-deployment/rpt_analytics" target="_blank" rel="noopener">bigquery/…/rpt_analytics</a></td><td>Production view and SQL function</td></tr>
+        <tr><td><a href="https://github.com/rumijha/bq-gcp-objects/tree/main/dev/bigquery/bigquery-views-deployment/dev_rpt_analytics" target="_blank" rel="noopener">dev/bigquery/…/dev_rpt_analytics</a></td><td>Development dataset</td></tr>
+        <tr><td><a href="https://github.com/rumijha/bq-gcp-objects/blob/main/Dockerfile" target="_blank" rel="noopener">Dockerfile</a></td><td>Pinned Terraform image</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li>Source data: Google's public dataset <code>bigquery-public-data.usa_names</code></li>
+    </ul>
+  </section>
+
+</main>
+
+<footer>
+  <p>&copy; 2026 Rumi Jha &nbsp;|&nbsp; <a href="../index.html">Back to portfolio</a></p>
+</footer>
+
+</body>
+</html>
