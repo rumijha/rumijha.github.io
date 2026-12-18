@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="../images/rumi.jpg">
+  <title>Investment Portfolio Tracker in Google Sheets | Rumi Jha</title>
+  <meta name="description" content="A Google Sheets portfolio tracker that pulls live prices with GOOGLEFINANCE, consolidates holdings across owners and brokerage accounts with QUERY, and summarizes returns in pivot tables.">
+  <meta property="og:title" content="Investment Portfolio Tracker: Google Sheets Dashboard | Rumi Jha">
+  <meta property="og:description" content="Live prices, consolidated holdings across accounts, and correct account- and stock-level returns in pivot tables.">
+  <meta property="og:image" content="https://rumijha.github.io/images/portfolio-tracker-flow.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .project-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    .stat-row { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+    .stat-row li { background: #fff; border: 1px solid #e8e9ed; border-radius: 10px; padding: 16px 18px; }
+    .stat-row strong { display: block; font-size: 1.7rem; color: var(--navy); line-height: 1.2; }
+    .stat-row span { color: var(--muted); font-size: 0.92rem; }
+    .repo-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+    .repo-table th, .repo-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e8e9ed; vertical-align: top; }
+    .repo-table th { color: var(--navy); }
+    .code-sample { background: #14213d; color: #e8ecf4; border-radius: 10px; padding: 18px 20px; overflow-x: auto; font-size: 0.88rem; line-height: 1.55; }
+  </style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="../index.html">Rumi Jha</a>
+  <nav>
+    <a href="../index.html#projects">&larr; All projects</a>
+    <a href="../index.html#contact">Contact</a>
+  </nav>
+</header>
+
+<main class="project-page">
+
+  <section class="project-hero">
+    <span class="badge">Individual Project</span>
+    <h1>Investment Portfolio Tracker – Live Prices and Returns in Google Sheets</h1>
+    <p class="focus">Google Sheets | GOOGLEFINANCE | QUERY | Pivot Tables | Apps Script | Financial Metrics</p>
+    <p>A self-updating tracker for stock holdings spread across several owners and brokerage accounts. Holdings are entered once; live prices, returns, and every summary update automatically, so the whole portfolio can be read at a glance by account or by stock.</p>
+    <div class="project-links">
+      <a class="btn" href="https://github.com/rumijha/investment-portfolio-tracker-excel-dashboard" target="_blank" rel="noopener">View project on GitHub</a>
+      <a class="btn btn-outline" href="https://github.com/rumijha/investment-portfolio-tracker-excel-dashboard/blob/main/Investment%20Portfolio%20Tracker.xlsx" target="_blank" rel="noopener">Download the workbook</a>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Introduction</h2>
+    <p>Stocks held across Individual, Roth IRA, and Traditional IRA accounts, sometimes by more than one person in a household, are hard to see as one portfolio. A brokerage app shows one account at a time, and answering simple questions, such as how much is invested in a stock across all accounts or which account is performing best, means copying numbers out by hand.</p>
+    <p>This project solves that with a single Google Sheets workbook that brings every holding together, prices it live, and summarizes it. The workbook uses sample Robinhood-style holdings for two owners.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Description</h2>
+    <p>The workbook has four sheets, each with one job:</p>
+    <ul>
+      <li><strong>Two owner sheets</strong> (<code>Robinhood Lokesh</code>, <code>Robinhood Sanya</code>), one row per holding: owner, account type, ticker, average buy price, and number of shares. Everything else in the row is a formula.</li>
+      <li><strong>A consolidated sheet</strong> (<code>Robinhood Consolidated</code>) that stacks both owner sheets into one table with a single <code>QUERY</code>, so the summaries always read from one place.</li>
+      <li><strong>A summary sheet</strong> (<code>Robinhood Summary</code>) with three pivot tables: an account-level view by owner and account type, a stock-level view by ticker, and a drill-down by ticker and owner.</li>
+    </ul>
+  </section>
+
+  <section class="section architecture-section">
+    <h2>Data Flow</h2>
+    <figure class="project-figure">
+      <img src="../images/portfolio-tracker-flow.png" alt="Diagram: two owner sheets of holdings get live prices from GOOGLEFINANCE with an Apps Script fallback; per-holding formulas compute investment, current value, return and percent return; a QUERY stacks both sheets into one consolidated table; three pivot tables summarize by owner and account, by ticker, and by ticker and owner">
+      <figcaption>Only the holdings are typed in. Prices, returns, the consolidated table, and all three summaries are calculated.</figcaption>
+    </figure>
+  </section>
+
+  <section class="section alt">
+    <h2>Objective</h2>
+    <ul>
+      <li>Track every holding across owners and account types in one place.</li>
+      <li>Price each holding automatically from live market data, with no manual updates.</li>
+      <li>Calculate investment, current value, profit or loss, and percent return for each holding.</li>
+      <li>Summarize performance at the account level and the stock level, with totals that stay correct.</li>
+      <li>Make adding a holding, an account, or a new owner a small change that needs no rework.</li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>Process</h2>
+    <ul>
+      <li><strong>Data model:</strong> Defined one schema for every owner sheet (Owner, Account, Ticker, AvgBuy, NumShares, Investment, CurrentPrice, CurrentValue, Return, PercentReturn), so the sheets can be stacked without any mapping.</li>
+      <li><strong>Live prices:</strong> Priced each holding with <code>GOOGLEFINANCE</code>, adding the exchange prefix (<code>NASDAQ:</code> or <code>NYSE:</code>) so each ticker resolves to the right listing. Tickers that Google Finance doesn't resolve use a custom Apps Script function, <code>yahooFinancePrice</code>.</li>
+      <li><strong>Holding metrics:</strong> Wrote row formulas for Investment (AvgBuy × Shares), CurrentValue (Shares × Price), Return (Value − Investment), and PercentReturn (Return ÷ Investment).</li>
+      <li><strong>Consolidation:</strong> Combined both owner sheets with one <code>QUERY</code> over an array of their ranges, filtered to non-empty rows, so the consolidated table grows on its own as holdings are added.</li>
+      <li><strong>Summaries:</strong> Built three pivot tables on the consolidated table, with calculated fields for Portfolio Value, Avg Buy, and % Return so group totals are computed from summed amounts rather than averaged percentages.</li>
+      <li><strong>Formatting:</strong> Added titled sections, currency and percent formats, and a layout that puts the account view first and the stock detail below it.</li>
+    </ul>
+  </section>
+
+  <section class="section alt architecture-section">
+    <h2>Getting the Totals Right</h2>
+    <figure class="project-figure">
+      <img src="../images/portfolio-tracker-metrics.png" alt="Diagram: pivot calculated fields define Portfolio Value as Investment plus Return, Avg Buy as Investment divided by shares, and percent return as Return divided by Investment; an example shows averaging percentages gives minus 20 percent while the true return is plus 4.5 percent">
+      <figcaption>Averaging the percent return of each holding gives the wrong answer when positions differ in size. Dividing total return by total investment gives the real one.</figcaption>
+    </figure>
+  </section>
+
+  <section class="section">
+    <h2>Key Technique: One Table from Many Sheets</h2>
+    <p>The consolidated sheet is a single formula. It stacks the owner sheets vertically and keeps only rows that have an owner, so new holdings appear in every summary without touching the pivot tables:</p>
+    <pre class="code-sample"><code>Robinhood Consolidated!A1
+=QUERY({'Robinhood Lokesh'!A:J; 'Robinhood Sanya'!A:J},
+       "SELECT * WHERE Col1 IS NOT NULL", 1)
+
+Owner sheets, CurrentPrice column
+=GOOGLEFINANCE("NASDAQ:" &amp; C2, "price")</code></pre>
+    <p>Adding a third owner means adding one sheet with the same columns and one more range inside the braces.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Tools and Technologies Used</h2>
+    <ul class="chips">
+      <li>Google Sheets</li>
+      <li>GOOGLEFINANCE</li>
+      <li>QUERY</li>
+      <li>Pivot Tables</li>
+      <li>Calculated Fields</li>
+      <li>Google Apps Script</li>
+      <li>Microsoft Excel</li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>Value Proposition</h2>
+    <p>The tracker replaces hand-copied numbers with a workbook that is always current. Anyone can open it and see, in seconds, how much is invested in each account, how each account is performing, and which stocks drive the gains and losses, both for each owner and for the household as a whole.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Unique Value</h2>
+    <p>The workbook is designed like a small data pipeline: raw inputs are kept separate from calculations, every source shares one schema, one consolidation step feeds every report, and summary metrics are defined so they aggregate correctly. That keeps it accurate as it grows and makes every number traceable back to the row it came from.</p>
+  </section>
+
+  <section class="section">
+    <h2>Relevance to My Professional Development</h2>
+    <p>This project applies data engineering habits, such as a consistent schema, a single consolidated source, and correctly defined aggregate metrics, to a tool used outside of work. It also shows that I can build something useful for business users in the tools they already know, without needing a database or a BI platform.</p>
+  </section>
+
+  <section class="section alt">
+    <h2>Project Outcome</h2>
+    <ul class="stat-row">
+      <li><strong>78</strong><span>holdings tracked across 2 owners</span></li>
+      <li><strong>3</strong><span>account types: Individual, Roth IRA, Traditional IRA</span></li>
+      <li><strong>39</strong><span>unique stocks and ETFs priced live</span></li>
+      <li><strong>3</strong><span>pivot views: by account, by stock, by stock and owner</span></li>
+    </ul>
+    <p>The project delivers a working Google Sheets tracker with live pricing, a self-growing consolidated table, account-level and stock-level summaries with correctly weighted metrics, and a README explaining how to open and run it.</p>
+  </section>
+
+  <section class="section" id="repositories">
+    <h2>Code and References</h2>
+    <table class="repo-table">
+      <thead>
+        <tr><th>File</th><th>Purpose</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><a href="https://github.com/rumijha/investment-portfolio-tracker-excel-dashboard/blob/main/Investment%20Portfolio%20Tracker.xlsx" target="_blank" rel="noopener">Investment Portfolio Tracker.xlsx</a></td><td>The workbook: owner sheets, consolidated table, and summary pivots</td></tr>
+        <tr><td><a href="https://github.com/rumijha/investment-portfolio-tracker-excel-dashboard/blob/main/README.md" target="_blank" rel="noopener">README.md</a></td><td>Project overview and how to open it in Google Sheets</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li>To run it: upload the workbook to Google Drive and open it with Google Sheets, so the <code>GOOGLEFINANCE</code> and <code>QUERY</code> formulas calculate.</li>
+    </ul>
+  </section>
+
+</main>
+
+<footer>
+  <p>&copy; 2026 Rumi Jha &nbsp;|&nbsp; <a href="../index.html">Back to portfolio</a></p>
+</footer>
+
+</body>
+</html>
